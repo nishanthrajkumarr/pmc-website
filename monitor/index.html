@@ -121,7 +121,7 @@ summary { color: var(--ink2); cursor: pointer; }
 .g-2 { grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr)); }
 .htools { display: flex; align-items: center; gap: 8px; }
 .btn.primary { background: var(--ink); color: var(--surface); } .btn.danger { color: var(--alarm); }
-.btn, nav button { white-space: nowrap; }
+.btn, nav button { white-space: nowrap; } a.btn { display: inline-block; text-decoration: none; }
 input[type=text], input[type=password], input[type=number], textarea, .field { font: inherit; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--page); color: var(--ink); width: 100%; min-width: 0; }
 :focus-visible { outline: 2px solid var(--series); outline-offset: 2px; }
 /* machine card and recording */
@@ -148,12 +148,18 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; } .form > .w { grid-column: 1 / -1; }
 .form label > span { display: block; font-size: 12px; color: var(--ink2); margin-bottom: 3px; }
 .err { color: var(--alarm); min-height: 1.4em; }
+/* website and users (shop PC only) */
+.steps { margin: 0; padding-left: 22px; display: grid; gap: 12px; } .steps li { padding-left: 4px; } .steps .btn { margin: 4px 6px 0 0; }
+.checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } .checks li { display: flex; gap: 10px; } .checks b { flex: none; } .good { color: var(--run); } .bad { color: var(--alarm); }
+.pwrow { display: flex; gap: 8px; } .pwrow input { flex: 1; font-family: var(--mono) !important; }
+select.field { appearance: auto; }
+.viewonly .full { display: none !important; }
 /* login */
 body.locked > header, body.locked > main { visibility: hidden; }
 .login { position: fixed; inset: 0; z-index: 50; background: var(--page); display: grid; place-items: center; padding: 16px; overflow: auto; }
 .login form { width: min(400px, 100%); display: grid; gap: 14px; padding: 24px; }
 .login h1 { font-size: 22px; margin: 0; } .login svg { width: 44px; height: 44px; }
-.login .btn { padding: 10px; } .login input[type=password], .login input[type=text] { font-family: var(--mono); font-size: 16px; padding: 10px 12px; }
+.login .btn { padding: 10px; } .login input[type=password], .login input[type=text] { margin-top: 4px; font-size: 16px; padding: 10px 12px; }
 @media (max-width: 760px) {
   body { padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
   header { padding: 8px 12px; gap: 8px; } .brand .word, #clock, #theme { display: none; } .chip { flex: none; } .brand { flex: 1; } .brand .mach { border: 0; padding-left: 0; font-size: 14px; font-weight: 600; color: var(--ink); }
@@ -189,13 +195,14 @@ body.locked > header, body.locked > main { visibility: hidden; }
     <button data-view="history">History</button>
     <button data-view="records">Downloads</button>
     <button data-view="machines">Machines</button>
+    <button data-view="website" id="navSite">Website</button>
   </nav>
   <div class="htools"><button class="btn sm" id="theme" title="Light / dark" aria-label="Light or dark">◐</button><button class="btn sm hidden" id="logout">Log out</button></div>
   <span id="clock"></span>
 </header>
 
 <main id="live" class="stack">
-  <div class="card mcard"><img class="photo hidden" id="mPhoto" alt=""><div class="mtext"><b id="mName"></b><div class="sub" id="mSub"></div><div class="sub" id="mSpecs"></div></div><div class="recbox"></div></div>
+  <div class="card mcard"><img class="photo hidden" id="mPhoto" alt=""><div class="mtext"><b id="mName"></b><div class="sub" id="mSub"></div><div class="sub" id="mSpecs"></div></div><div class="recbox full"></div></div>
   <div class="banner" id="banner">
     <div class="state"><span id="stIcon">○</span><span id="stName">—</span></div>
     <div class="info"><b id="prog">—</b> <span id="comment"></span><div id="modeLine" class="sub" style="color:inherit;opacity:.85"></div></div>
@@ -282,7 +289,7 @@ body.locked > header, body.locked > main { visibility: hidden; }
 <main id="records" class="stack hidden">
   <div class="card">
     <div class="head"><h2>Recordings <span class="note">· every reading with all positions, saved on the shop PC</span></h2></div>
-    <div class="recbox" style="margin-bottom:10px"></div>
+    <div class="recbox full" style="margin-bottom:10px"></div>
     <div class="sub" style="margin-bottom:8px">A recording goes on by itself after you close this page or lock the phone, for up to 12 hours. The normal history is always kept too, so you can also download any day below.</div>
     <div class="scroll" id="rList"></div>
   </div>
@@ -291,14 +298,55 @@ body.locked > header, body.locked > main { visibility: hidden; }
     <div class="datebar"><label class="sub">From <input type="date" id="rFrom"></label><label class="sub">to <input type="date" id="rTo"></label>
       <button class="btn" id="rGet">Download these days</button><button class="btn" id="rAll">Download everything</button></div>
     <div class="scroll" id="rDays"></div>
-    <div class="sub" style="margin-top:8px">A download is one ZIP file: all readings, states, activity, parts, alarms and tools as tables that open in Excel, and the programs that ran.</div>
+    <div class="sub" style="margin-top:8px">A download is one ZIP file: all readings, states, activity, parts, alarms and tools as tables that open in Excel<span id="rProgs">, and the programs that ran</span>.</div>
   </div>
 </main>
 
 <main id="machines" class="stack hidden">
-  <div class="head"><h2 style="font-size:17px">Machines</h2><button class="btn primary" id="mAdd">Add a machine</button></div>
+  <div class="head"><h2 style="font-size:17px">Machines</h2><button class="btn primary full" id="mAdd">Add a machine</button></div>
   <div class="lib" id="lib"></div>
 </main>
+
+<main id="website" class="stack hidden">
+  <div class="card">
+    <div class="head"><h2>Website <span class="note">· precimechcnc.com/monitor/</span></h2><button class="btn sm" id="sCheck">Check the protection again</button><button class="btn sm danger" id="sOff">Disconnect</button></div>
+    <div id="sState"></div>
+    <label class="sub" id="sToolsL" style="display:block;margin-top:10px"><input type="checkbox" id="sTools"> Also show the tool names from the programs on the website</label>
+    <div class="sub" style="margin-top:10px">Stays on this PC: the text of the programs, the program titles with the part names, and the shop's network addresses.</div>
+  </div>
+  <div class="card" id="sSetup">
+    <h2>Connect the website</h2>
+    <ol class="steps">
+      <li>Make a free project at Supabase, region <b>South Asia (Mumbai)</b>.<br><a class="btn sm" href="https://supabase.com/dashboard/projects" target="_blank" rel="noopener">Open Supabase</a></li>
+      <li>Copy the setup script, paste it in the SQL Editor of the project and press <b>Run</b>. It has to say “Ready”.<br><button class="btn sm" id="sCopy">Copy the setup script</button><a class="btn sm" href="https://supabase.com/dashboard/project/_/sql/new" target="_blank" rel="noopener">Open the SQL Editor</a></li>
+      <li>Switch off <b>Allow new users to sign up</b>. Only you make users, below.<br><a class="btn sm" href="https://supabase.com/dashboard/project/_/auth/providers" target="_blank" rel="noopener">Open the sign-in settings</a></li>
+      <li>Copy the project address and the two keys into these boxes.<br><a class="btn sm" href="https://supabase.com/dashboard/project/_/settings/api-keys" target="_blank" rel="noopener">Open the keys</a>
+        <form id="sForm" class="form" style="margin-top:10px" autocomplete="off">
+          <label class="w"><span>Project URL (or copy the address of the Supabase page from your browser)</span><input type="text" name="url" maxlength="200" placeholder="https://….supabase.co" required spellcheck="false"></label>
+          <label><span>Publishable key</span><input type="text" name="publishable" maxlength="2000" placeholder="sb_publishable_…" required spellcheck="false"></label>
+          <label><span>Secret key (stays on this PC, encrypted)</span><input type="password" name="secret" maxlength="2000" placeholder="sb_secret_…" required autocomplete="off"></label>
+          <div class="w err" id="sErr" role="alert"></div>
+          <div class="w"><button class="btn primary" id="sGo">Connect and check</button></div>
+        </form></li>
+    </ol>
+  </div>
+  <div class="card" id="sUsers">
+    <div class="head"><h2>Users <span class="note">· who can log in on the website</span></h2><button class="btn primary sm" id="uAdd">Add a user</button></div>
+    <div class="scroll" id="uList"></div>
+  </div>
+</main>
+
+<dialog id="uDlg"><form id="uForm" class="form" method="dialog" autocomplete="off">
+  <b class="w" id="uTitle" style="font-size:17px"></b>
+  <label><span>Name</span><input type="text" name="name" maxlength="80" placeholder="Ravi Kumar"></label>
+  <label><span>Username</span><input type="text" name="username" maxlength="60" required spellcheck="false" autocapitalize="none" placeholder="ravi"></label>
+  <label class="w"><span>May</span><select name="role" class="field"><option value="full">Do everything: watch, record, download, change the machine list</option><option value="view">Only look: live values, history and downloads</option></select></label>
+  <label class="w"><span id="uPwL">Password</span><span class="pwrow"><input type="text" name="password" maxlength="72" spellcheck="false" autocomplete="off" autocapitalize="none"><button type="button" class="btn" id="uMake">Make one</button></span></label>
+  <div class="w sub" id="uNote"></div>
+  <label class="w sub" id="uOffL"><input type="checkbox" name="off"> Switched off (cannot log in)</label>
+  <div class="w err" id="uErr" role="alert"></div>
+  <div class="w acts"><button type="button" class="btn danger" id="uDel" style="margin-right:auto">Remove</button><button type="button" class="btn" id="uCancel">Cancel</button><button class="btn primary" id="uSave">Save</button></div>
+</form></dialog>
 
 <dialog id="mDlg"><form id="mForm" class="form" method="dialog">
   <b class="w" id="mTitle" style="font-size:17px"></b>
@@ -306,7 +354,7 @@ body.locked > header, body.locked > main { visibility: hidden; }
   <label><span>Make</span><input type="text" name="maker" maxlength="80" placeholder="BFW"></label>
   <label><span>Model</span><input type="text" name="model" maxlength="80" placeholder="BMV 60 TC24"></label>
   <label class="w"><span>Control</span><input type="text" name="controller" maxlength="80" placeholder="FANUC 0i-MF"></label>
-  <label id="mIpL"><span>Address on the shop network (leave empty if not connected)</span><input type="text" name="ip" maxlength="15" placeholder="192.168.10.11" inputmode="decimal"></label>
+  <label id="mIpL"><span>Address on the shop network (leave empty if not connected)</span><input type="text" name="ip" maxlength="15" placeholder="192.168.0.10" inputmode="decimal"></label>
   <label id="mPortL"><span>FOCAS2 port</span><input type="number" name="port" min="1" max="65535" placeholder="8193"></label>
   <div class="w sub" id="mNote"></div>
   <label class="w"><span>Details, one per line</span><textarea name="specs" rows="4" maxlength="1500" placeholder="Table: 1200 × 600 mm"></textarea></label>
@@ -319,11 +367,11 @@ body.locked > header, body.locked > main { visibility: hidden; }
 
 <div id="login" class="login hidden"><form class="card" id="loginForm">
   <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#191919" stroke="rgba(255,255,255,.18)"/><circle cx="30" cy="34" r="16" fill="none" stroke="#fff" stroke-width="5.8"/><circle cx="30" cy="34" r="4.5" fill="#fff"/><circle cx="47" cy="17" r="11.5" fill="#191919"/><circle cx="47" cy="17" r="8.5" fill="#0aac23"/></svg>
-  <div><h1>Machine monitor</h1><div class="sub">PMC Industrial Solutions</div></div>
-  <input type="text" name="username" autocomplete="username" value="PMC" hidden>
-  <label>Access key<input type="password" id="key" autocomplete="current-password" autocapitalize="characters" spellcheck="false" required style="margin-top:4px"></label>
-  <label class="sub"><input type="checkbox" id="keyShow"> Show the key</label>
-  <label class="sub"><input type="checkbox" id="keep" checked> Stay logged in on this device for 30 days</label>
+  <div><h1>PMC Industrial Solutions</h1><div class="sub">Log in with the username and password you were given.</div></div>
+  <label>Username<input type="text" id="user" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+  <label>Password<input type="password" id="key" name="password" autocomplete="current-password" required></label>
+  <label class="sub"><input type="checkbox" id="keyShow"> Show the password</label>
+  <label class="sub"><input type="checkbox" id="keep" checked> Stay logged in on this device</label>
   <button class="btn primary" id="loginBtn">Log in</button>
   <div class="err" id="loginMsg" role="alert"></div>
 </form></div>
@@ -345,27 +393,30 @@ body.locked > header, body.locked > main { visibility: hidden; }
 <div id="tip"></div>
 
 <script src="config.js"></script>
+<script src="cloud.js"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
 // ---------------------------------------------------------------- where the data comes from
-// On the shop PC the page talks to the monitor directly. On the website, config.js holds the address of the
-// encrypted link to that PC, and every request carries the session from the login.
-const REMOTE = (window.CNC_REMOTE || "").replace(/\/$/, "");
-let token = REMOTE ? localStorage.getItem("cncToken") || sessionStorage.getItem("cncToken") || "" : "";
+// On the shop PC the page talks to the monitor directly. On the website, config.js names the Supabase project and
+// cloud.js answers the same requests from there, for a user who is logged in.
+const CL = window.CNC_CLOUD && window.CNC_CLOUD.url ? makeCloud(window.CNC_CLOUD) : null, REMOTE = !!CL, out = () => REMOTE && !CL.loggedIn();
 let mid = localStorage.getItem("cncMachine") || "main", machines = [];
-const NOLINK = "Cannot reach the shop PC. It may be switched off, or its internet link is not running.";
+const NOLINK = "No live values. The shop PC is off or has no internet. The history still works.";
 async function api(path, opt = {}) {
-  const m = mid, url = REMOTE + path + (opt.noM ? "" : (path.includes("?") ? "&" : "?") + "m=" + encodeURIComponent(m));
-  const headers = { "X-CNC-Monitor": "1" }; if (token) headers.Authorization = "Bearer " + token;
-  const init = { headers }; if (opt.body !== undefined) { init.method = "POST"; init.body = opt.body instanceof Blob ? opt.body : JSON.stringify(opt.body); }
-  let r; try { r = await fetch(url, init); } catch (e) { throw new Error(REMOTE ? NOLINK : "The monitor is not running on this PC."); }
-  if (r.status === 401 && REMOTE && !opt.login) { needLogin("Please log in again."); throw new Error("Please log in again."); }
-  if (!r.ok) { let t = ""; try { t = (await r.json()).error; } catch (e) { } throw new Error(t || (REMOTE && r.status >= 502 ? NOLINK : "The request failed (" + r.status + ").")); }
-  const v = opt.blob ? await r.blob() : await r.json();
+  const m = mid; let v;
+  if (REMOTE) v = await CL.api(path, m, opt.body);
+  else {
+    const init = { headers: { "X-CNC-Monitor": "1" } }; if (opt.body !== undefined) { init.method = "POST"; init.body = opt.body instanceof Blob ? opt.body : JSON.stringify(opt.body); }
+    let r; try { r = await fetch(path + (opt.noM ? "" : (path.includes("?") ? "&" : "?") + "m=" + encodeURIComponent(m)), init); } catch (e) { throw new Error("The monitor is not running on this PC."); }
+    if (!r.ok) { let t = ""; try { t = (await r.json()).error; } catch (e) { } throw new Error(t || "The request failed (" + r.status + ")."); }
+    v = opt.blob ? await r.blob() : await r.json();
+  }
   if (!opt.noM && m !== mid) throw new Error("Another machine was chosen.");
   return v;
 }
+
+const NODESC = REMOTE ? "" : '<span class="sub">no comment</span>';   // the website gets tool names only if the owner switched that on
 
 // Times are always the shop's time, also when this page is open in another country.
 let TZ = -new Date().getTimezoneOffset() * 60000;
@@ -431,8 +482,8 @@ let view = "live";
 function showView(v) {
   view = v; hideTip(); scrollTo(0, 0);
   document.querySelectorAll("nav button[data-view]").forEach(x => x.classList.toggle("on", x.dataset.view === v));
-  for (const k of ["live", "history", "records", "machines"]) $(k).classList.toggle("hidden", k !== v);
-  if (v === "history") loadHistory(); else if (v === "records") loadRecords(); else if (v === "machines") loadMachines(); else { loadToday(); drawLive(); }
+  for (const k of ["live", "history", "records", "machines", "website"]) $(k).classList.toggle("hidden", k !== v);
+  if (v === "history") loadHistory(); else if (v === "records") loadRecords(); else if (v === "machines") loadMachines(); else if (v === "website") loadSite(); else { loadToday(); drawLive(); }
 }
 document.querySelectorAll("nav button[data-view]").forEach(b => b.onclick = () => showView(b.dataset.view));
 const savedTheme = localStorage.getItem("theme");
@@ -450,50 +501,46 @@ setInterval(() => { $("clock").textContent = hhmmss(Date.now()); }, 1000);
 let live = null, lastMsg = 0, ws = null, wsSeq = 0, wsRetry = 1000, wsTimer = null, pollTimer = null, via = "polling";
 const arrivals = [];
 function connect() {
-  clearTimeout(wsTimer); const my = ++wsSeq; let w, all = {};
-  try { w = new WebSocket(REMOTE ? REMOTE.replace(/^http/, "ws") + "/ws" : (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws?m=" + encodeURIComponent(mid)); }
-  catch (e) { if (!REMOTE) startPolling(); return; }
+  if (REMOTE) return CL.connect(mid);
+  clearTimeout(wsTimer); const my = ++wsSeq; let w;
+  try { w = new WebSocket("ws://" + location.host + "/ws?m=" + encodeURIComponent(mid)); } catch (e) { startPolling(); return; }
   ws = w;
-  w.onopen = () => { if (REMOTE) w.send(JSON.stringify({ token, m: mid })); if (buf.length && Date.now() - lastMsg > 3000) buf.length = 0; loadSeed(); };
-  w.onmessage = m => {
-    if (my !== wsSeq) return;
-    via = "WebSocket"; wsRetry = 1000; stopPolling(); all = Object.assign({}, all, JSON.parse(m.data)); onLive(all);   // the website link sends only what changed
-  };
-  w.onclose = e => {
-    if (my !== wsSeq) return; ws = null;
-    if (e.code === 4001) return needLogin("Please log in again.");
-    if (e.code === 4002) return pickMachine("main");
-    if (!REMOTE) startPolling();
-    wsTimer = setTimeout(connect, wsRetry); wsRetry = Math.min(15000, wsRetry * 1.6);
-  };
+  w.onopen = () => { if (buf.length && Date.now() - lastMsg > 3000) buf.length = 0; loadSeed(); };
+  w.onmessage = m => { if (my !== wsSeq) return; via = "WebSocket"; wsRetry = 1000; stopPolling(); onLive(JSON.parse(m.data)); };
+  w.onclose = () => { if (my !== wsSeq) return; ws = null; startPolling(); wsTimer = setTimeout(connect, wsRetry); wsRetry = Math.min(15000, wsRetry * 1.6); };
 }
-function disconnect() { wsSeq++; clearTimeout(wsTimer); if (ws) ws.close(); ws = null; stopPolling(); }
+function disconnect() { if (REMOTE) return CL.disconnect(); wsSeq++; clearTimeout(wsTimer); if (ws) ws.close(); ws = null; stopPolling(); }
 if (REMOTE) {
-  setInterval(() => { if (ws && ws.readyState === 1) ws.send("{}"); }, 30000);
+  via = "Supabase, about a second after the CNC";
+  CL.onLive = d => { const first = Date.now() - lastMsg > 6000; if (first) { if (buf.length) buf.length = 0; for (const s of [0, 5000, 20000]) setTimeout(() => { if (!out() && view === "live") loadSeed(); }, s); } onLive(d); };
+  CL.onLost = msg => needLogin(msg);
   // A phone in a pocket should not use mobile data: stop after 20 seconds in the background, continue at once when back.
   let away = null;
   document.addEventListener("visibilitychange", () => {
     clearTimeout(away);
     if (document.hidden) away = setTimeout(disconnect, 20000);
-    else if (token && !ws) { connect(); loadToday(); }
+    else if (!out() && !CL.connected()) { connect(); loadToday(); }
   });
 }
 function startPolling() { via = "polling"; if (!pollTimer) pollTimer = setInterval(() => api("/api/live").then(onLive).catch(() => {}), 250); }
 function stopPolling() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
-setInterval(() => {
-  if (Date.now() - lastMsg <= 6000 || (REMOTE && !token)) return;
+function stale() {
+  if (Date.now() - lastMsg <= 6000 || out()) return;
   setConn("bad", REMOTE ? "No link to the shop PC" : "Recorder not running");
+  setLight("OFFLINE"); if (live) document.title = (live.machine || "CNC") + " - No connection";
   $("live").classList.add("stale"); $("banner").style.background = "var(--off)"; $("banner").classList.remove("dark-ink");   // never show an old state as if it were live
-  $("stIcon").textContent = "○"; $("stName").textContent = "NO CONNECTION"; $("modeLine").textContent = lastMsg ? "Last values from " + hhmmss(live ? live.ts : lastMsg) : (REMOTE ? NOLINK : "");
-}, 2000);
+  $("stIcon").textContent = "○"; $("stName").textContent = "NO CONNECTION"; $("modeLine").textContent = (live ? "Last values from " + (ymdOf(live.ts) === ymdOf(Date.now()) ? "" : dmy(live.ts) + " ") + hhmmss(live.ts) + ". " : "") + (REMOTE ? NOLINK : "");
+  $("since").textContent = $("sinceSub").textContent = "";
+}
+setInterval(stale, 2000);
 function setConn(cls, text) { const c = $("conn"); c.className = "chip " + cls; c.lastElementChild.textContent = text; }
 
-function onLive(d) {
-  live = d; lastMsg = Date.now(); setTz(d.tz); recUi(d);
-  pushLive(d);
+function onLive(d, old) {        // old = the last known values, shown when nothing arrives
+  live = d; setTz(d.tz); recUi(d);
+  if (!old) { lastMsg = Date.now(); pushLive(d); }
   $("machine").textContent = d.machine || ""; document.title = (d.machine || "CNC") + " - " + (STATES[d.state] || {}).label;
   setLight(d.state);
-  const now = Date.now(); arrivals.push(now); while (arrivals[0] < now - 2000) arrivals.shift();
+  const now = Date.now(); if (!old) arrivals.push(now); while (arrivals[0] < now - 2000) arrivals.shift();
   const rate = arrivals.length / 2;
   if (d.connected) setConn("ok", innerWidth > 760 ? "Live · " + (rate >= 10 ? Math.round(rate) : rate.toFixed(1)) + " updates/s" : "Live " + Math.round(rate) + "/s"); else setConn("bad", "CNC not reachable");
   $("conn").title = "Updates arrive by " + via + (d.connected && d.readMs != null ? ". The CNC took " + d.readMs + " ms to answer the last reading." : "");
@@ -513,7 +560,7 @@ function onLive(d) {
   // tool
   const ti = liveTools.find(t => t.line === d.toolLine) || liveTools.find(t => t.t === d.tool);
   $("tool").textContent = d.tool >= 0 ? "T" + d.tool : "—";
-  $("toolDesc").textContent = d.tool >= 0 ? (d.toolDesc || (ti && ti.desc) || "no description in the program") : (d.connected ? "starts showing when a program runs" : "");
+  $("toolDesc").textContent = d.tool >= 0 ? (d.toolDesc || (ti && ti.desc) || (REMOTE ? "" : "no description in the program")) : (d.connected ? "starts showing when a program runs" : "");
   $("toolOfs").textContent = [ti && ti.lenGeo != null ? "H" + ti.h + " length " + mm(ti.lenGeo) + (ti.lenWear ? " (wear " + mm(ti.lenWear) + ")" : "") : "",
     ti && ti.radGeo != null ? "D" + ti.d + " radius " + mm(ti.radGeo) : "", d.tCmd >= 0 && d.tCmd !== d.tool ? "next tool T" + d.tCmd : ""].filter(Boolean).join(" · ");
 
@@ -532,9 +579,10 @@ function onLive(d) {
   $("ovr").textContent = "Overrides: feed " + o(d.feedOvr) + " · rapid " + (d.rapidOvr === 0 ? "F0" : o(d.rapidOvr)) + " · spindle " + o(d.spindleOvr);
 
   // block being executed
-  $("block").textContent = d.block || "—";
+  const at = d.line >= 0 && d.lines ? "Line " + (d.line + 1).toLocaleString() + " of " + d.lines.toLocaleString() : "";
+  $("block").textContent = d.block || (REMOTE && at) || "—";
   const g = d.gmode >= 0 && d.gmode <= 3 ? "G0" + d.gmode : "";
-  $("blockSub").textContent = [d.line >= 0 && d.lines ? "Line " + (d.line + 1).toLocaleString() + " of " + d.lines.toLocaleString() : "",
+  $("blockSub").textContent = [REMOTE ? "" : at,
     d.inSub ? "in sub-program " + d.program : "", g, d.canned ? "canned cycle" : "", act ? act.label : "",
     d.progStatus === "reading" ? "reading the program from the CNC…" : d.progStatus && d.progStatus.startsWith("error") ? "program copy: " + d.progStatus : ""].filter(Boolean).join(" · ");
   $("openProg").disabled = !jobOf(d);
@@ -858,7 +906,7 @@ function drawToday() {
   $("todayLegend").innerHTML = ORDER.filter(k => s[k] > 0 || k === "RUNNING").map(k =>
     `<span><span class="sw" style="background:var(${STATES[k].css})"></span>${STATES[k].label} ${dur(s[k])}</span>`).join("");
 }
-setInterval(() => { if (document.hidden || (REMOTE && !token)) return; if (view === "live") loadToday(); else if (view === "history" && histDate === ymdOf(Date.now())) refreshHistory(); }, 30000);
+setInterval(() => { if (document.hidden || out()) return; if (view === "live") loadToday(); else if (view === "history" && histDate === ymdOf(Date.now())) refreshHistory(); }, 30000);
 
 // ---------------------------------------------------------------- history
 let hist = null, histDate = ymdOf(Date.now()), histZoom = null;
@@ -985,7 +1033,7 @@ function toolsTable(el, list) {
   if (!list || !list.length) { el.innerHTML = `<div class="empty">No tool data in this time. Tools are known once the program has been read from the CNC.</div>`; return; }
   const g = (t, ...k) => k.reduce((s, x) => s + (t.ms[x] || 0), 0);
   el.innerHTML = `<table><thead><tr><th>Program</th><th>Tool</th><th>Description</th><th class="r">Length</th><th class="r">Radius</th><th class="r">Cutting</th><th class="r">Rapid</th><th class="r">Tool change</th><th class="r">Waits</th><th class="r">Holds / stops</th><th class="r">Total</th><th>Split</th><th class="r">Avg feed</th><th class="r">Avg rpm</th><th class="r">Avg load</th><th class="r">Max load</th></tr></thead><tbody>${list.map(t =>
-    `<tr class="click" data-prog="${esc(t.program)}"><td>${esc(t.program)}</td><td><b>T${t.tool}</b></td><td>${esc(t.desc) || '<span class="sub">no comment</span>'}</td><td class="r">${t.lenGeo != null ? "H" + t.h + " " + mm(t.lenGeo) : "—"}</td><td class="r">${t.radGeo != null ? "D" + t.d + " " + mm(t.radGeo) : "—"}</td>
+    `<tr class="click" data-prog="${esc(t.program)}"><td>${esc(t.program)}</td><td><b>T${t.tool}</b></td><td>${esc(t.desc) || NODESC}</td><td class="r">${t.lenGeo != null ? "H" + t.h + " " + mm(t.lenGeo) : "—"}</td><td class="r">${t.radGeo != null ? "D" + t.d + " " + mm(t.radGeo) : "—"}</td>
      <td class="r">${dur(g(t, "CUT"))}</td><td class="r">${dur(g(t, "RAPID", "MOVE"))}</td><td class="r">${dur(g(t, "TOOL"))}</td><td class="r">${dur(g(t, "AUX"))}</td><td class="r">${dur(g(t, "HOLD", "PSTOP"))}</td><td class="r"><b>${dur(t.total)}</b></td><td>${miniBar(t.ms)}</td>
      <td class="r">${n0(t.avgFeed)}</td><td class="r">${n0(t.avgRpm)}</td><td class="r">${t.avgLoad >= 0 ? t.avgLoad + "%" : "—"}</td><td class="r">${t.maxLoad >= 0 ? t.maxLoad + "%" : "—"}</td></tr>`).join("")}</tbody></table>
     <div class="sub" style="margin-top:6px">Feed, speed and load are averages while cutting. A low spindle load during cutting can mean there is room for a higher feed.</div>`;
@@ -1004,12 +1052,17 @@ function openProgram(name) {
   pv.name = name.toUpperCase(); pv.lines = []; pv.tools = []; pv.cur = -1; pv.hit = -1; pv.lastScrolled = -1;
   $("pv").classList.remove("hidden"); $("pvName").textContent = pv.name; $("pvComment").textContent = ""; $("pvInfo").textContent = "Loading…";
   $("pvTools").innerHTML = ""; $("pvRows").innerHTML = ""; $("pvSpacer").style.height = "0";
+  for (const k of ["pvFind", "pvRefresh"]) $(k).classList.toggle("hidden", REMOTE); $("pvFollow").parentNode.classList.toggle("hidden", REMOTE);
   pvLoad(false);
 }
 function pvLoad(refresh) {
   clearTimeout(pv.timer);
   api("/api/program?name=" + encodeURIComponent(pv.name) + (refresh ? "&refresh=1" : "")).then(p => {
     if (p.name !== pv.name || $("pv").classList.contains("hidden")) return;
+    if (REMOTE) {
+      pv.tools = p.tools || []; pvTools(); pvPaint(); pvFollowLive(); $("pvInfo").textContent = p.lineCount ? p.lineCount.toLocaleString() + " lines · " + pv.tools.length + " tool changes" : "";
+      $("pvRows").innerHTML = `<div class="pv-msg">The program text stays on the shop PC and is not shown on the website.${p.tools.length ? " The list shows its tools and offsets." : ""}</div>`; return;
+    }
     if (p.lines) { pv.lines = p.lines; pv.tools = p.tools || []; $("pvComment").textContent = p.comment ? "· " + p.comment : ""; pvTools(); pvPaint(); pvFollowLive(); }
     const reading = p.status === "reading", err = p.status && p.status.startsWith("error") ? p.status.slice(7) : "";
     $("pvInfo").textContent = (p.lines ? p.lineCount.toLocaleString() + " lines · " + pv.tools.length + " tool changes · copy read " + dmy(p.readMs) + " " + hhmm(p.readMs) : "")
@@ -1021,10 +1074,10 @@ function pvLoad(refresh) {
 function pvTools() {
   $("pvTools").innerHTML = pv.tools.length ? pv.tools.map((t, i) =>
     `<div class="pv-tool" data-i="${i}"><b>${t.t > 0 || t.desc ? "T" + t.t : "T0 (spindle emptied)"}</b> <span class="sub">line ${(t.line + 1).toLocaleString()}${t.n >= 0 ? " · N" + t.n : ""}</span>
-      <div>${esc(t.desc) || '<span class="sub">no comment</span>'}</div>
+      <div>${esc(t.desc) || NODESC}</div>
       <div class="sub">${t.lenGeo != null ? "H" + t.h + " length " + mm(t.lenGeo) + (t.lenWear ? " wear " + mm(t.lenWear) : "") : ""}${t.radGeo != null ? " · D" + t.d + " radius " + mm(t.radGeo) + (t.radWear ? " wear " + mm(t.radWear) : "") : ""}</div></div>`).join("")
     : `<div class="pv-msg">No tool changes (M06) found.</div>`;
-  $("pvTools").querySelectorAll("[data-i]").forEach(d => d.onclick = () => { $("pvFollow").checked = false; pvScrollTo(pv.tools[+d.dataset.i].line, true); });
+  if (!REMOTE) $("pvTools").querySelectorAll("[data-i]").forEach(d => d.onclick = () => { $("pvFollow").checked = false; pvScrollTo(pv.tools[+d.dataset.i].line, true); });
 }
 function hl(s) {
   return esc(s).replace(/(\([^)]*\)?)|(^N\d+)|((?<![A-Z#])T\d+|(?<![A-Z#])M0*6(?!\d))/g, (m, c, n, t) => c ? `<span class="c-c">${c}</span>` : n ? `<span class="c-n">${n}</span>` : `<span class="c-t">${t}</span>`);
@@ -1049,13 +1102,14 @@ function pvScrollTo(line, center) {
   pvPaint();
 }
 function pvFollowLive() {
-  if (!live || !pv.lines.length) return;
+  if (!live || (!pv.lines.length && !REMOTE)) return;
   const mine = jobOf(live).toUpperCase() === pv.name, cur = mine ? live.line : -1, going = live.state === "RUNNING" || live.state === "STOPPED";
   $("pvPos").textContent = !live.connected ? "CNC not reachable" : !mine ? "the CNC has " + (jobOf(live) || "no program") + " selected" : !going ? "not running"
     : live.inSub ? "in sub-program O" + live.progNum : cur >= 0 ? "at line " + (cur + 1).toLocaleString() : "running line not known yet";
+  if (REMOTE && cur !== pv.cur) { pv.cur = cur; const l = pv.tools.filter(t => t.line <= cur).pop(); $("pvTools").querySelectorAll("[data-i]").forEach(d => d.classList.toggle("on", !!l && l === pv.tools[+d.dataset.i])); return; }
   if (cur !== pv.cur) { pv.cur = cur; if ($("pvFollow").checked && cur >= 0) pvScrollTo(cur, false); else pvPaint(); }
 }
-$("pvCode").onscroll = () => requestAnimationFrame(pvPaint);
+$("pvCode").onscroll = () => { if (!REMOTE) requestAnimationFrame(pvPaint); };
 $("pvClose").onclick = () => { $("pv").classList.add("hidden"); clearTimeout(pv.timer); };
 $("pvRefresh").onclick = () => pvLoad(true);
 $("pvFollow").onchange = () => { if ($("pvFollow").checked && pv.cur >= 0) pvScrollTo(pv.cur, true); };
@@ -1129,20 +1183,18 @@ function dots(el, pts, t0, t1) {
 
 // ---------------------------------------------------------------- login (website only)
 function needLogin(msg) {
-  token = ""; localStorage.removeItem("cncToken"); sessionStorage.removeItem("cncToken"); disconnect();
-  document.body.classList.add("locked"); $("login").classList.remove("hidden"); $("loginMsg").textContent = msg || ""; $("key").focus();
+  disconnect(); $("pv").classList.add("hidden"); document.querySelectorAll("dialog[open]").forEach(d => d.close());
+  live = null; lastMsg = 0; buf.length = 0; seed = today = hist = null; $("mPhoto").classList.add("hidden");
+  document.body.classList.add("locked"); $("login").classList.remove("hidden"); $("loginMsg").textContent = msg || ""; $($("user").value ? "key" : "user").focus();
 }
 $("keyShow").onchange = e => $("key").type = e.target.checked ? "text" : "password";
 $("loginForm").onsubmit = async e => {
   e.preventDefault(); const b = $("loginBtn"); b.disabled = true; $("loginMsg").textContent = "Checking…";
-  try {
-    const r = await api("/api/login", { body: { key: $("key").value }, noM: true, login: true });
-    token = r.token; ($("keep").checked ? localStorage : sessionStorage).setItem("cncToken", token);
-    $("key").value = ""; $("loginMsg").textContent = ""; $("login").classList.add("hidden"); document.body.classList.remove("locked"); start();
-  } catch (err) { $("loginMsg").textContent = err.message; }
+  try { await CL.login($("user").value, $("key").value, $("keep").checked); $("key").value = ""; $("loginMsg").textContent = ""; $("login").classList.add("hidden"); document.body.classList.remove("locked"); start(); }
+  catch (err) { $("loginMsg").textContent = err.message; }
   b.disabled = false;
 };
-$("logout").onclick = async () => { try { await api("/api/logout", { body: {}, noM: true }); } catch (e) { } needLogin("You are logged out."); };
+$("logout").onclick = () => CL.logout();
 
 // ---------------------------------------------------------------- recording
 let recShown = null;
@@ -1155,7 +1207,7 @@ function recUi(d) {
       b.innerHTML = d.recId ? `<span class="dot on"></span><span class="rname"><b>${esc(d.recName)}</b> <span class="num rtime"></span></span><button class="btn">Stop recording</button>`
         : `<input type="text" maxlength="80" placeholder="Name this recording" aria-label="Recording name"><button class="btn"><span class="dot" style="margin-right:6px"></span>Record</button>`;
       const btn = b.querySelector("button"), inp = b.querySelector("input");
-      const go = async () => { btn.disabled = true; try { await api(d.recId ? "/api/recordings/stop" : "/api/recordings/start", { body: inp ? { name: inp.value } : {} }); } catch (e) { note(e.message); } btn.disabled = false; };
+      const go = async () => { btn.disabled = true; if (REMOTE) note("Asking the shop PC…"); try { await api(d.recId ? "/api/recordings/stop" : "/api/recordings/start", { body: inp ? { name: inp.value } : {} }); if (REMOTE) { $("dl").classList.add("hidden"); if (view === "records") loadRecords(); } } catch (e) { note(e.message); } btn.disabled = false; };
       btn.onclick = go; if (inp) inp.onkeydown = e => { if (e.key === "Enter") go(); };
     });
   }
@@ -1173,6 +1225,10 @@ const sizeOf = b => b > 1e6 ? (b / 1e6).toFixed(1) + " MB" : Math.max(1, Math.ro
 async function download(body, what) {
   const my = ++dlSeq; note("Packing " + what + "…");
   try {
+    if (REMOTE) {
+      const z = await CL.pack(mid, body, p => { if (my === dlSeq) note("Packing " + what + "… " + p + "%"); }); if (my !== dlSeq) return;
+      const url = URL.createObjectURL(z.blob); note(z.name + " (" + sizeOf(z.blob.size) + ")", { url, name: z.name }); $("dlLink").click(); setTimeout(() => URL.revokeObjectURL(url), 600000); return;
+    }
     let j = await api("/api/export", { body });
     while (j.state === "working") {
       await new Promise(r => setTimeout(r, 600)); if (my !== dlSeq) return;
@@ -1180,7 +1236,7 @@ async function download(body, what) {
     }
     if (my !== dlSeq) return;
     if (j.state !== "ready") throw new Error("Could not pack it: " + j.error);
-    note(j.name + " (" + sizeOf(j.size) + ")", { url: REMOTE + j.url, name: j.name }); $("dlLink").click();
+    note(j.name + " (" + sizeOf(j.size) + ")", { url: j.url, name: j.name }); $("dlLink").click();
   } catch (e) { if (my === dlSeq) note(e.message); }
 }
 async function loadRecords() {
@@ -1188,7 +1244,7 @@ async function loadRecords() {
     const l = await api("/api/recordings");
     $("rList").innerHTML = l.length ? `<table class="rows"><thead><tr><th>Name</th><th>Started</th><th class="r">Length</th><th class="r">Readings</th><th class="r">Parts</th><th class="hide-s">Programs</th><th></th></tr></thead><tbody>${l.map((r, i) =>
       `<tr><td><b>${esc(r.name)}</b></td><td>${dmy(r.start)} ${hhmm(r.start)}</td><td class="r">${r.end ? dur(r.end - r.start) : "running"}</td><td class="r" data-l="readings">${r.readings.toLocaleString()}</td><td class="r" data-l="parts">${r.parts}</td><td class="hide-s">${esc(r.programs.join(", "))}</td>
-       <td><div class="acts"><button class="btn sm" data-a="open" data-i="${i}">Open</button><button class="btn sm" data-a="get" data-i="${i}">Download</button>${r.end ? `<button class="btn sm danger" data-a="del" data-i="${i}">Remove</button>` : ""}</div></td></tr>`).join("")}</tbody></table>` : `<div class="empty">No recordings yet.</div>`;
+       <td><div class="acts"><button class="btn sm" data-a="open" data-i="${i}">Open</button><button class="btn sm" data-a="get" data-i="${i}">Download</button>${r.end ? `<button class="btn sm danger full" data-a="del" data-i="${i}">Remove</button>` : ""}</div></td></tr>`).join("")}</tbody></table>` : `<div class="empty">No recordings yet.</div>`;
     $("rList").querySelectorAll("[data-a]").forEach(b => b.onclick = async () => {
       const r = l[+b.dataset.i], a = b.dataset.a;
       if (a === "get") download({ rec: r.id }, "“" + r.name + "”");
@@ -1236,7 +1292,7 @@ function drawMachines() {
     lib.dataset.key = key;
     lib.innerHTML = machines.map((m, i) => `<div class="card${m.id === mid ? " on" : ""}"><div class="nophoto" data-p="${i}">No photo yet</div><div><b style="font-size:16px">${esc(m.name)}</b><div class="sub">${esc([kindOf(m) !== m.name ? kindOf(m) : "", m.controller].filter(Boolean).join(" · "))}</div></div>
       <div data-s="${i}"></div><div class="sub" style="white-space:pre-line">${esc(m.specs)}</div>${m.photoNote ? `<div class="sub">${esc(m.photoNote)}</div>` : ""}
-      <div class="acts">${m.monitored ? `<button class="btn sm primary" data-o="${i}">Open</button>` : ""}<button class="btn sm" data-e="${i}">Edit</button></div></div>`).join("");
+      <div class="acts">${m.monitored ? `<button class="btn sm primary" data-o="${i}">Open</button>` : ""}<button class="btn sm full" data-e="${i}">Edit</button></div></div>`).join("");
     lib.querySelectorAll("[data-p]").forEach(p => { const m = machines[+p.dataset.p]; photoOf(m).then(u => { if (u) { const im = new Image(); im.src = u; im.alt = m.name; im.className = "photo"; p.replaceWith(im); } }); });
     lib.querySelectorAll("[data-o]").forEach(b => b.onclick = () => { pickMachine(machines[+b.dataset.o].id); showView("live"); });
     lib.querySelectorAll("[data-e]").forEach(b => b.onclick = () => editMachine(machines[+b.dataset.e]));
@@ -1247,19 +1303,19 @@ function drawMachines() {
   });
 }
 function pickMachine(id) {
-  if (id === mid && ws) return;
+  if (id === mid && (ws || (REMOTE && CL.connected()))) return;
   mid = id; localStorage.setItem("cncMachine", id);
   live = null; lastMsg = 0; buf.length = 0; seed = null; today = null; hist = null; liveTools = []; liveJob = ""; recShown = null; arrivals.length = 0; histDate = ymdOf(Date.now()); $("rFrom").value = $("rTo").value = "";
   disconnect(); start();
 }
-setInterval(() => { if (view === "machines" && !document.hidden && (!REMOTE || token)) loadMachines(); }, 3000);
+setInterval(() => { if (view === "machines" && !document.hidden && !out()) loadMachines(); }, REMOTE ? 20000 : 3000);
 let editing = null; const mf = $("mForm");
 function editMachine(m) {
   editing = m || {}; $("mTitle").textContent = m ? "Edit " + m.name : "Add a machine"; $("mErr").textContent = ""; $("mFile").value = "";
   for (const k of ["name", "maker", "model", "controller", "specs", "ip"]) mf.elements[k].value = editing[k] || "";
   mf.elements.port.value = editing.port || "";
-  $("mIpL").classList.toggle("hidden", !!editing.main); $("mPortL").classList.toggle("hidden", !!editing.main); $("mDel").classList.toggle("hidden", !m || !!m.main);
-  $("mNote").textContent = editing.main ? "Address " + editing.ip + ":" + editing.port + ", set in monitor.ini on the shop PC." : "A FANUC control with Ethernet (FOCAS2) can be watched live: give its address and it starts recording. Other machines can still be in the library.";
+  for (const k of ["mIpL", "mPortL"]) $(k).classList.toggle("hidden", REMOTE || !!editing.main); $("mDel").classList.toggle("hidden", !m || !!m.main);
+  $("mNote").textContent = REMOTE ? "The address of the machine on the shop network is set on the shop PC." : editing.main ? "Address " + editing.ip + ":" + editing.port + ", set in monitor.ini on the shop PC." : "A FANUC control with Ethernet (FOCAS2) can be watched live: give its address and it starts recording. Other machines can still be in the library.";
   $("mDlg").showModal();
 }
 $("mAdd").onclick = () => editMachine(null); $("mCancel").onclick = () => $("mDlg").close();
@@ -1287,9 +1343,62 @@ mf.onsubmit = async e => {
 $("machine").onclick = () => showView("machines");
 addEventListener("scroll", hideTip, { passive: true });
 
-function start() { connect(); if (!REMOTE) startPolling(); loadToday(); loadSeed(); loadMachines(); if (view === "history") loadHistory(); if (view === "records") loadRecords(); }
-$("logout").classList.toggle("hidden", !REMOTE);
-if (REMOTE && !token) needLogin(""); else start();
+// ---------------------------------------------------------------- website and users (only on the shop PC)
+let site = null, users = [], ued = null; const sf = $("sForm"), uf = $("uForm");
+async function loadSite() {
+  try { site = await api("/api/site", { noM: true }); } catch (e) { $("sState").innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  drawSite(); if (site.on) loadUsers();
+}
+function drawSite() {
+  const s = site, liveOk = s.live === "ok";
+  for (const k of ["sCheck", "sOff", "sUsers"]) $(k).classList.toggle("hidden", !s.on); $("sSetup").classList.toggle("hidden", s.on); $("sTools").checked = s.toolNames;
+  if (!s.on && s.url && !sf.dataset.filled) { sf.dataset.filled = 1; sf.elements.url.value = s.url; sf.elements.publishable.value = s.key; }   // known already: only the secret key is missing
+  $("sState").innerHTML = !s.on ? `<div>${s.problem ? `<span class="bad">${esc(s.problem)}</span>` : "Not connected. Nothing is sent from this PC."}</div>`
+    : `<div><b class="${s.problem ? "bad" : "good"}">${s.problem ? "✕" : "✓"}</b> History: ${s.problem ? esc(s.problem) : s.waiting ? s.waiting + (s.waiting === 1 ? " file" : " files") + " still to send" : "up to date" + (s.lastUpload ? ", last sent at " + hhmm(s.lastUpload) : "")}</div>
+       <div><b class="${liveOk ? "good" : "bad"}">${liveOk ? "✓" : "✕"}</b> Live values: ${liveOk ? (s.watching ? "somebody is watching now" : "ready, nobody is watching") : esc(s.live || "connecting…")}</div>`
+    + (s.checks.length ? `<h2 style="margin-top:14px">Protection, tried out with real logins</h2><ul class="checks">${s.checks.map(c => `<li><b class="${c.ok ? "good" : c.note ? "" : "bad"}">${c.ok ? "✓" : c.note ? "Note" : c.advice ? "To do" : "✕"}</b><span>${esc(c.text)}</span></li>`).join("")}</ul>` : "");
+}
+async function siteDo(b, path, body, errTo) {
+  b.disabled = true; try { site = await api(path, { body, noM: true }); drawSite(); if (site.on) loadUsers(); return true; } catch (e) { if (errTo) $(errTo).textContent = e.message; else note(e.message); } finally { b.disabled = false; }
+}
+$("sCopy").onclick = async e => { try { const r = await fetch("setup.sql"); await navigator.clipboard.writeText(await r.text()); e.target.textContent = "Copied"; setTimeout(() => e.target.textContent = "Copy the setup script", 3000); } catch (x) { note("Could not copy it: " + x.message); } };
+sf.onsubmit = async e => {
+  e.preventDefault(); $("sErr").textContent = "Connecting and trying out the protection. This takes about half a minute…"; const b = {}; for (const k of ["url", "publishable", "secret"]) b[k] = sf.elements[k].value.trim();
+  if (await siteDo($("sGo"), "/api/site/connect", b, "sErr")) { sf.reset(); $("sErr").textContent = ""; }
+};
+$("sCheck").onclick = async e => { const t = e.target.textContent; e.target.textContent = "Checking…"; await siteDo(e.target, "/api/site/check", {}); e.target.textContent = t; };
+$("sOff").onclick = e => { if (confirm("Stop sending to the website? What was sent before stays in your Supabase project.")) siteDo(e.target, "/api/site/disconnect", {}); };
+$("sTools").onchange = e => siteDo(e.target, "/api/site/options", { toolNames: e.target.checked });
+setInterval(async () => { if (!REMOTE && view === "website" && !document.hidden) try { site = await api("/api/site", { noM: true }); drawSite(); } catch (e) { } }, 3000);
+
+async function loadUsers() {
+  try { users = await api("/api/site/users", { noM: true }); } catch (e) { $("uList").innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  $("uList").innerHTML = users.length ? `<table class="rows"><thead><tr><th>Name</th><th>Username</th><th>May</th><th>Last login</th><th></th></tr></thead><tbody>${users.map((u, i) =>
+    `<tr><td><b>${esc(u.name)}</b></td><td>${esc(u.username)}</td><td>${!u.active ? "switched off" : u.role === "full" ? "do everything" : "only look"}</td><td>${u.last ? dmy(Date.parse(u.last)) + " " + hhmm(Date.parse(u.last)) : "never"}</td><td><div class="acts"><button class="btn sm" data-u="${i}">Edit</button></div></td></tr>`).join("")}</tbody></table>` : `<div class="empty">No users yet. Add one for yourself first.</div>`;
+  $("uList").querySelectorAll("[data-u]").forEach(b => b.onclick = () => editUser(users[+b.dataset.u]));
+}
+function editUser(u) {
+  ued = u || {}; $("uTitle").textContent = u ? "Edit " + u.name : "Add a user"; $("uErr").textContent = ""; uf.elements.name.value = ued.name || ""; uf.elements.username.value = ued.username || ""; uf.elements.role.value = ued.role || "full";
+  uf.elements.password.value = ""; uf.elements.off.checked = !!u && !u.active; $("uPwL").textContent = u ? "New password (leave empty to keep the old one)" : "Password"; $("uNote").textContent = "Write the password down for them now: it cannot be looked up later, only replaced.";
+  for (const k of ["uDel", "uOffL"]) $(k).classList.toggle("hidden", !u); $("uDlg").showModal();
+}
+$("uAdd").onclick = () => editUser(null); $("uCancel").onclick = () => $("uDlg").close();
+$("uMake").onclick = () => { const A = "abcdefghjkmnpqrstuvwxyz23456789"; let p = ""; while (p.replace(/-/g, "").length < 12) { const v = crypto.getRandomValues(new Uint8Array(1))[0]; if (v < 248) { if (p.length % 5 === 4) p += "-"; p += A[v % 31]; } } uf.elements.password.value = p; };
+$("uDel").onclick = async () => { if (!confirm("Remove " + ued.name + "? This login stops working.")) return; try { await api("/api/site/users/remove", { body: { id: ued.id }, noM: true }); $("uDlg").close(); loadUsers(); } catch (e) { $("uErr").textContent = e.message; } };
+uf.onsubmit = async e => {
+  e.preventDefault(); $("uSave").disabled = true; $("uErr").textContent = "Saving…"; const b = { id: ued.id || "", off: uf.elements.off.checked }; for (const k of ["name", "username", "role", "password"]) b[k] = uf.elements[k].value;
+  try { await api("/api/site/users", { body: b, noM: true }); $("uDlg").close(); loadUsers(); } catch (err) { $("uErr").textContent = err.message; } $("uSave").disabled = false;
+};
+
+// ---------------------------------------------------------------- start
+function start() {
+  if (REMOTE) { rights(); CL.check().then(rights).catch(() => {}); CL.last(mid).then(r => { if (r && !live) { onLive(r.data, true); stale(); } }).catch(() => {}); }
+  connect(); if (!REMOTE) startPolling(); loadToday(); loadSeed(); loadMachines(); if (view === "history") loadHistory(); if (view === "records") loadRecords();
+}
+function rights() { document.body.classList.toggle("viewonly", !CL.me || CL.me.role !== "full"); $("logout").title = CL.me ? "Logged in as " + CL.me.name : ""; }
+$("logout").classList.toggle("hidden", !REMOTE); $("navSite").classList.toggle("hidden", REMOTE); $("rProgs").classList.toggle("hidden", REMOTE);
+if (out()) needLogin(""); else start();
+if (!REMOTE) { const h = () => { if (location.hash === "#website") { showView("website"); history.replaceState(null, "", "/"); } }; addEventListener("hashchange", h); h(); }
 </script>
 </body>
 </html>
