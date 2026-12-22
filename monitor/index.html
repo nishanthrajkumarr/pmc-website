@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>CNC Monitor</title>
+<link rel="icon" id="favicon" href="logo.svg">
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink2: #666666; --grid: #ececec; --axis: #c2c2c2;
+  --border: rgba(11,11,11,.10); --series: #257de0; --rapidline: #9cc4f2; --nodata: #f1f1f1; --off: #9c9c9c;
+  --run: #0aac23; --stop: #f18a59; --idle: #fbb315; --alarm: #dc3c3d;
+  --a-cut: #0aac23; --a-rapid: #66c672; --a-tool: #a3dba9; --a-aux: #d2eed5; --a-pstop: #f7b896;
+  --a-manual: #fcd36f; --a-edit: #fde6ad; --a-emg: #a8292a; --tool1: #dcdcdc; --tool2: #bfbfbf; --code-t: #b4460c;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c; --grid: #2a2a2a; --axis: #474747;
+    --border: rgba(255,255,255,.10); --series: #338ced; --rapidline: #2b5d93; --nodata: #222222; --off: #5f5f5f;
+    --a-rapid: #1f7d2d; --a-tool: #2f6237; --a-aux: #27452b; --a-pstop: #94583a; --a-manual: #957222; --a-edit: #5f4d1c;
+    --tool1: #333333; --tool2: #4a4a4a; --code-t: #f59e5b;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c; --grid: #2a2a2a; --axis: #474747;
+  --border: rgba(255,255,255,.10); --series: #338ced; --rapidline: #2b5d93; --nodata: #222222; --off: #5f5f5f;
+  --a-rapid: #1f7d2d; --a-tool: #2f6237; --a-aux: #27452b; --a-pstop: #94583a; --a-manual: #957222; --a-edit: #5f4d1c;
+  --tool1: #333333; --tool2: #4a4a4a; --code-t: #f59e5b;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+header { display: flex; align-items: center; gap: 16px; padding: 10px 20px; background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 5; }
+.brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.brand svg { width: 22px; height: 22px; flex: none; }
+:root[data-theme="dark"] .brand rect { stroke: rgba(255,255,255,.18); stroke-width: 2; }
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .brand rect { stroke: rgba(255,255,255,.18); stroke-width: 2; } }
+.brand .word { font-size: 13px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; }
+.brand .mach { font-size: 12px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 8px; border-left: 1px solid var(--border); }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--border); color: var(--ink2); }
+.chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--off); }
+.chip.ok i { background: var(--run); } .chip.bad i { background: var(--alarm); }
+nav { display: flex; gap: 4px; margin-left: auto; }
+nav button, .btn { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--ink); cursor: pointer; }
+.btn.sm { padding: 3px 10px; font-size: 13px; }
+nav button.on, .btn.on { background: var(--ink); color: var(--surface); }
+.btn:disabled { opacity: .45; cursor: default; }
+#clock { color: var(--ink2); font-variant-numeric: tabular-nums; min-width: 64px; text-align: right; }
+main { padding: 16px 20px 40px; max-width: 1600px; margin: 0 auto; }
+.grid { display: grid; gap: 12px; }
+.g-tiles { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+.card h2 { font-size: 13px; font-weight: 600; color: var(--ink2); margin: 0 0 8px; text-transform: uppercase; letter-spacing: .04em; }
+.card h2 .note { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.head h2 { margin: 0; margin-right: auto; }
+.big { font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.sub { color: var(--ink2); font-size: 13px; overflow-wrap: anywhere; }
+.num { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--mono); }
+.stack > * + * { margin-top: 12px; }
+.banner { display: flex; align-items: center; gap: 20px; border-radius: 12px; padding: 18px 22px; color: #fff; background: var(--off); }
+.banner .state { font-size: 34px; font-weight: 700; letter-spacing: .02em; display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+.banner .info { font-size: 15px; opacity: .95; min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.banner .info b { font-size: 20px; }
+.banner .since { margin-left: auto; text-align: right; white-space: nowrap; font-size: 15px; }
+.banner.dark-ink { color: #0b0b0b; }
+.meter { height: 8px; border-radius: 4px; background: var(--grid); overflow: hidden; }
+.meter > div { height: 100%; border-radius: 4px; background: var(--series); }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; vertical-align: top; }
+th { color: var(--ink2); font-weight: 600; font-size: 12px; white-space: nowrap; }
+td.r, th.r { text-align: right; }
+tr.click { cursor: pointer; } tr.click:hover td { background: var(--nodata); }
+.scroll { max-height: 360px; overflow: auto; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--ink2); margin-top: 8px; }
+.legend b { font-weight: 600; color: var(--ink2); }
+.alarm-row { display: flex; gap: 10px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--alarm); margin-bottom: 6px; }
+.alarm-row b { color: var(--alarm); }
+.empty { color: var(--ink2); padding: 6px 0; }
+.chart { position: relative; width: 100%; user-select: none; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart text { fill: var(--ink2); font-size: 11px; }
+details { margin-top: 8px; font-size: 13px; }
+summary { color: var(--ink2); cursor: pointer; }
+#tip { position: fixed; pointer-events: none; z-index: 40; background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.5; box-shadow: 0 4px 16px rgba(0,0,0,.18); display: none; max-width: 320px; }
+.datebar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.datebar input { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); }
+.stale .live-val { opacity: .45; }
+.hidden { display: none !important; }
+.block { font-family: var(--mono); font-size: 18px; font-weight: 600; padding: 8px 10px; border-radius: 8px; background: var(--nodata); overflow-x: auto; white-space: nowrap; }
+.now { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; }
+.stackbar { display: flex; height: 22px; border-radius: 6px; overflow: hidden; gap: 2px; background: var(--surface); }
+.stackbar > div { min-width: 2px; }
+.mini { display: flex; height: 8px; width: 120px; border-radius: 3px; overflow: hidden; gap: 1px; background: var(--grid); }
+.callout { border-left: 3px solid var(--stop); padding: 6px 10px; margin: 10px 0; font-size: 13px; background: var(--nodata); border-radius: 0 8px 8px 0; }
+/* program viewer */
+.pv { position: fixed; inset: 0; z-index: 30; background: var(--page); display: flex; flex-direction: column; }
+.pv-head { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--surface); flex-wrap: wrap; }
+.pv-head input[type=search] { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--page); color: var(--ink); width: 180px; }
+.pv-body { flex: 1; display: flex; min-height: 0; }
+.pv-tools { width: 320px; flex: none; overflow: auto; border-right: 1px solid var(--border); background: var(--surface); }
+.pv-tool { padding: 8px 12px; border-bottom: 1px solid var(--grid); cursor: pointer; font-size: 13px; }
+.pv-tool:hover { background: var(--nodata); }
+.pv-tool.on { box-shadow: inset 4px 0 0 var(--run); background: color-mix(in srgb, var(--run) 12%, transparent); }
+.pv-code { flex: 1; overflow: auto; position: relative; font: 13px/18px var(--mono); }
+.pv-code .ln { position: absolute; left: 0; right: 0; height: 18px; white-space: pre; }
+.ln .no { display: inline-block; width: 70px; text-align: right; padding-right: 14px; color: var(--ink2); user-select: none; }
+.ln.cur { background: color-mix(in srgb, var(--run) 24%, transparent); }
+.ln.cur .no { color: var(--ink); font-weight: 700; }
+.ln.tc { font-weight: 700; }
+.ln.hit { background: color-mix(in srgb, var(--series) 20%, transparent); }
+.c-c { color: var(--ink2); font-style: italic; font-weight: 400; } .c-n { color: var(--series); } .c-t { color: var(--code-t); }
+.pv-msg { padding: 24px; color: var(--ink2); }
+.g-2 { grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr)); }
+.htools { display: flex; align-items: center; gap: 8px; }
+.btn.primary { background: var(--ink); color: var(--surface); } .btn.danger { color: var(--alarm); }
+.btn, nav button { white-space: nowrap; }
+input[type=text], input[type=password], input[type=number], textarea, .field { font: inherit; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--page); color: var(--ink); width: 100%; min-width: 0; }
+:focus-visible { outline: 2px solid var(--series); outline-offset: 2px; }
+/* machine card and recording */
+.mcard { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.photo { background: #fff; border-radius: 10px; object-fit: contain; border: 1px solid var(--border); }
+.mcard .photo { width: 132px; height: 88px; }
+.mcard .mtext { flex: 1 1 220px; min-width: 0; } .mcard .mtext b { font-size: 17px; }
+.recbox { display: flex; align-items: center; gap: 8px; flex: 0 1 380px; min-width: 0; }
+.recbox .rname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--alarm); flex: none; display: inline-block; }
+.dot.on { animation: blink 1.6s infinite; } @keyframes blink { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .dot.on { animation: none; } }
+.acts { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.dl { position: fixed; left: 50%; transform: translateX(-50%); bottom: 18px; z-index: 35; display: flex; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; box-shadow: 0 6px 24px rgba(0,0,0,.22); max-width: calc(100vw - 24px); }
+.dl span { min-width: 0; overflow-wrap: anywhere; }
+/* machine library */
+.lib { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px; }
+.lib .card { display: flex; flex-direction: column; gap: 8px; }
+.lib .photo, .lib .nophoto { width: 100%; height: 170px; } .nophoto { display: grid; place-items: center; border-radius: 10px; background: var(--nodata); color: var(--ink2); font-size: 13px; }
+.lib .acts { margin-top: auto; justify-content: flex-start; }
+.lib .on { box-shadow: 0 0 0 2px var(--ink); }
+dialog { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--ink); width: min(560px, calc(100vw - 20px)); max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); padding: 18px; }
+dialog::backdrop { background: rgba(0,0,0,.45); }
+.form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; } .form > .w { grid-column: 1 / -1; }
+.form label > span { display: block; font-size: 12px; color: var(--ink2); margin-bottom: 3px; }
+.err { color: var(--alarm); min-height: 1.4em; }
+/* login */
+body.locked > header, body.locked > main { visibility: hidden; }
+.login { position: fixed; inset: 0; z-index: 50; background: var(--page); display: grid; place-items: center; padding: 16px; overflow: auto; }
+.login form { width: min(400px, 100%); display: grid; gap: 14px; padding: 24px; }
+.login h1 { font-size: 22px; margin: 0; } .login svg { width: 44px; height: 44px; }
+.login .btn { padding: 10px; } .login input[type=password], .login input[type=text] { font-family: var(--mono); font-size: 16px; padding: 10px 12px; }
+@media (max-width: 760px) {
+  body { padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
+  header { padding: 8px 12px; gap: 8px; } .brand .word, #clock, #theme { display: none; } .chip { flex: none; } .brand { flex: 1; } .brand .mach { border: 0; padding-left: 0; font-size: 14px; font-weight: 600; color: var(--ink); }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; margin: 0; gap: 4px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border); }
+  nav button { flex: 1; padding: 11px 2px; border: 0; font-size: 13px; }
+  main { padding: 10px 10px 24px; } .stack > * + * { margin-top: 10px; } .grid { gap: 10px; }
+  .card { padding: 12px; } .btn { min-height: 40px; } .btn.sm { min-height: 36px; padding: 3px 12px; }
+  input, textarea, select, .datebar input { font-size: 16px !important; }
+  .g-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .big { font-size: 24px; } .g-tiles .card h2 { font-size: 11px; }
+  .banner { flex-wrap: wrap; gap: 6px 14px; padding: 14px; } .banner .state { font-size: 24px; } .banner .info { flex: 1 0 100%; order: 3; } .banner .since { font-size: 14px; }
+  .mcard { gap: 10px 12px; } .mcard .photo { width: 84px; height: 62px; } .mcard .mtext { flex: 1 1 160px; } .recbox { flex: 1 1 100%; }
+  .now { grid-template-columns: 1fr; } .block { font-size: 15px; } .datebar { flex-wrap: wrap; }
+  .hide-s { display: none; } th, td { padding: 7px 6px; } .scroll { max-height: 420px; }
+  .scroll table { width: max-content; min-width: 100%; }
+  /* the two download lists: one block per row, buttons underneath */
+  .scroll .rows { width: 100%; min-width: 0; } .rows thead { display: none; } .rows tr { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 9px 0; border-bottom: 1px solid var(--grid); }
+  .rows td { border: 0; padding: 0; } .rows td.hide-s { display: none; } .rows td[data-l]::before { content: attr(data-l) " "; color: var(--ink2); font-size: 12px; } .rows td:first-child { flex: 1 0 100%; font-weight: 600; } .rows td:last-child { flex: 1 0 100%; margin-top: 6px; } .rows .acts { justify-content: flex-start; }
+  #records .datebar label { flex: 1 1 130px; } #records .datebar input { width: 100%; } #records .datebar .btn { flex: 1 1 auto; }
+  .dl { bottom: calc(70px + env(safe-area-inset-bottom)); width: calc(100vw - 20px); }
+  .pv-head { gap: 8px; padding: 8px 10px; } .pv-head input[type=search] { flex: 1; width: auto; } #pvInfo { flex: 1 0 100%; order: 9; }
+  .pv-body { flex-direction: column; } .pv-tools { width: auto; display: flex; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--border); }
+  .pv-tool { flex: 0 0 190px; border-bottom: 0; border-right: 1px solid var(--grid); padding: 6px 10px; } .pv-tool.on { box-shadow: inset 0 4px 0 var(--run); }
+  .ln .no { width: 48px; padding-right: 8px; } .pv-code { font-size: 12px; } .form { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand" title="CNC Monitor"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#191919"/><circle cx="30" cy="34" r="16" fill="none" stroke="#fff" stroke-width="5.8"/><circle cx="30" cy="34" r="4.5" fill="#fff"/><circle cx="47" cy="17" r="11.5" fill="#191919"/><circle id="logoLight" cx="47" cy="17" r="8.5" fill="#9c9c9c"/></svg><span class="word">CNC Monitor</span><span class="mach" id="machine" style="cursor:pointer" title="Machines"></span></div>
+  <span class="chip" id="conn"><i></i><span>Connecting…</span></span>
+  <nav>
+    <button data-view="live" class="on">Live</button>
+    <button data-view="history">History</button>
+    <button data-view="records">Downloads</button>
+    <button data-view="machines">Machines</button>
+  </nav>
+  <div class="htools"><button class="btn sm" id="theme" title="Light / dark" aria-label="Light or dark">◐</button><button class="btn sm hidden" id="logout">Log out</button></div>
+  <span id="clock"></span>
+</header>
+
+<main id="live" class="stack">
+  <div class="card mcard"><img class="photo hidden" id="mPhoto" alt=""><div class="mtext"><b id="mName"></b><div class="sub" id="mSub"></div><div class="sub" id="mSpecs"></div></div><div class="recbox"></div></div>
+  <div class="banner" id="banner">
+    <div class="state"><span id="stIcon">○</span><span id="stName">—</span></div>
+    <div class="info"><b id="prog">—</b> <span id="comment"></span><div id="modeLine" class="sub" style="color:inherit;opacity:.85"></div></div>
+    <div class="since"><div id="since">—</div><div id="sinceSub" style="opacity:.85;font-size:13px"></div></div>
+  </div>
+
+  <div class="grid g-tiles">
+    <div class="card live-val"><h2>Tool in spindle</h2><div class="big" id="tool">—</div><div class="sub" id="toolDesc"></div><div class="sub" id="toolOfs"></div></div>
+    <div class="card live-val"><h2>Parts count</h2><div class="big" id="parts">—</div><div class="sub" id="partsSub"></div><div class="meter" style="margin-top:8px"><div id="partsBar" style="width:0"></div></div></div>
+    <div class="card live-val"><h2 id="cycleTitle">Cycle time</h2><div class="big" id="cycle">—</div><div class="sub" id="cycleSub"></div></div>
+    <div class="card"><h2>Today</h2><div class="big" id="util">—</div><div class="sub" id="utilSub">utilization while powered on</div></div>
+    <div class="card live-val"><h2>Spindle</h2><div class="big"><span id="rpm">—</span> <span class="sub">rpm</span></div><div class="sub">Load <span id="spLoad" class="num">—</span></div><div class="meter" style="margin-top:6px"><div id="spBar" style="width:0"></div></div></div>
+    <div class="card live-val"><h2>Feed</h2><div class="big"><span id="feed">—</span> <span class="sub">mm/min</span></div><div class="sub" id="ovr">Overrides —</div></div>
+  </div>
+
+  <div class="card live-val"><h2>Now running</h2>
+    <div class="now"><div style="min-width:0"><div class="block" id="block">—</div><div class="sub" id="blockSub" style="margin-top:6px"></div></div>
+      <button class="btn" id="openProg">Open program</button></div>
+  </div>
+
+  <div class="card">
+    <div class="head"><h2>Live trend <span class="note" id="liveNote"></span></h2>
+      <span class="sub">Window</span><button class="btn sm" data-win="2">2 min</button><button class="btn sm on" data-win="10">10 min</button><button class="btn sm" data-win="30">30 min</button></div>
+    <div class="chart" id="liveLanes"></div><div class="legend" id="liveLegend"></div>
+  </div>
+
+  <div class="grid g-2">
+    <div class="card live-val"><h2>Axes</h2>
+      <table><thead><tr><th>Axis</th><th class="r">Absolute</th><th class="r">Machine</th><th style="width:34%">Servo load</th></tr></thead><tbody id="axes"></tbody></table>
+    </div>
+    <div class="stack">
+      <div class="card"><h2>Active alarms</h2><div id="alarms"><div class="empty">—</div></div></div>
+      <div class="card live-val"><h2>CNC timers</h2><div class="grid" style="grid-template-columns:repeat(3,1fr)">
+        <div><div class="sub">Power-on</div><div class="num" id="tOn">—</div></div>
+        <div><div class="sub">Run</div><div class="num" id="tRun">—</div></div>
+        <div><div class="sub">Cutting</div><div class="num" id="tCut">—</div></div></div>
+        <div class="sub" id="cncInfo" style="margin-top:8px"></div></div>
+    </div>
+  </div>
+
+  <div class="card"><h2>Today's timeline</h2><div class="chart" id="liveTimeline"></div><div class="legend" id="todayLegend"></div></div>
+</main>
+
+<main id="history" class="stack hidden">
+  <div class="datebar">
+    <button class="btn" id="prevDay">◀</button>
+    <input type="date" id="date">
+    <button class="btn" id="nextDay">▶</button>
+    <button class="btn" id="today">Today</button>
+    <span class="sub" id="dayNote"></span>
+  </div>
+  <div class="grid g-tiles">
+    <div class="card"><h2>Utilization</h2><div class="big" id="hUtil">—</div><div class="sub">running ÷ powered-on time</div></div>
+    <div class="card"><h2>Running time</h2><div class="big" id="hRun">—</div><div class="sub" id="hOn"></div></div>
+    <div class="card"><h2>Cutting time</h2><div class="big" id="hCut">—</div><div class="sub" id="hCutSub">feed moves only</div></div>
+    <div class="card"><h2>Parts made</h2><div class="big" id="hParts">—</div><div class="sub">counted by the CNC (parameter 6711)</div></div>
+    <div class="card"><h2>Cycle time</h2><div class="big" id="hCycle">—</div><div class="sub" id="hCycleSub">median per part</div></div>
+    <div class="card"><h2>Alarms</h2><div class="big" id="hAlarms">—</div><div class="sub">alarm events</div></div>
+  </div>
+
+  <div class="card">
+    <div class="head"><h2>Timeline <span class="note" id="hRangeNote"></span></h2>
+      <button class="btn sm" id="hPanL" title="Earlier">◀</button><button class="btn sm" id="hOut">Zoom out</button><button class="btn sm" id="hAll">Whole day</button><button class="btn sm" id="hPanR" title="Later">▶</button></div>
+    <div class="sub" style="margin-bottom:6px"><span class="hide-s">Drag across the chart to zoom in · scroll to zoom · double-click for the whole day.</span> On a phone: one finger shows the values, two fingers zoom. The tables below follow the time you are looking at.</div>
+    <div class="chart" id="hLanes"></div><div class="legend" id="hLegend"></div>
+  </div>
+
+  <div class="grid g-2">
+    <div class="card"><h2>Where the time went <span class="note" id="hBreakNote"></span></h2><div id="hBreak"></div></div>
+    <div class="card"><h2>Cycles <span class="note">· click one to zoom in on it</span></h2><div class="scroll" id="hCycleTable"></div></div>
+  </div>
+  <div class="card"><h2>Tools <span class="note" id="hToolsNote"></span></h2><div class="scroll" id="hTools"></div></div>
+
+  <div class="grid g-2">
+    <div class="card"><h2>Parts per hour</h2><div class="chart" id="hHourly"></div><details><summary>Show as table</summary><div class="scroll" id="hHourlyTable"></div></details></div>
+    <div class="card"><h2>Cycle time per part</h2><div class="chart" id="hCycles"></div><details><summary>Show as table</summary><div class="scroll" id="hCyclesTable"></div></details></div>
+  </div>
+  <div class="grid g-2">
+    <div class="card"><h2>Programs <span class="note">· click to open</span></h2><div class="scroll" id="hPrograms"></div></div>
+    <div class="card"><h2>Alarm history</h2><div class="scroll" id="hAlarmList"></div></div>
+  </div>
+</main>
+
+<main id="records" class="stack hidden">
+  <div class="card">
+    <div class="head"><h2>Recordings <span class="note">· every reading with all positions, saved on the shop PC</span></h2></div>
+    <div class="recbox" style="margin-bottom:10px"></div>
+    <div class="sub" style="margin-bottom:8px">A recording goes on by itself after you close this page or lock the phone, for up to 12 hours. The normal history is always kept too, so you can also download any day below.</div>
+    <div class="scroll" id="rList"></div>
+  </div>
+  <div class="card">
+    <div class="head"><h2>Old history <span class="note" id="rSpan"></span></h2></div>
+    <div class="datebar"><label class="sub">From <input type="date" id="rFrom"></label><label class="sub">to <input type="date" id="rTo"></label>
+      <button class="btn" id="rGet">Download these days</button><button class="btn" id="rAll">Download everything</button></div>
+    <div class="scroll" id="rDays"></div>
+    <div class="sub" style="margin-top:8px">A download is one ZIP file: all readings, states, activity, parts, alarms and tools as tables that open in Excel, and the programs that ran.</div>
+  </div>
+</main>
+
+<main id="machines" class="stack hidden">
+  <div class="head"><h2 style="font-size:17px">Machines</h2><button class="btn primary" id="mAdd">Add a machine</button></div>
+  <div class="lib" id="lib"></div>
+</main>
+
+<dialog id="mDlg"><form id="mForm" class="form" method="dialog">
+  <b class="w" id="mTitle" style="font-size:17px"></b>
+  <label class="w"><span>Name on the dashboard</span><input type="text" name="name" maxlength="80" required></label>
+  <label><span>Make</span><input type="text" name="maker" maxlength="80" placeholder="BFW"></label>
+  <label><span>Model</span><input type="text" name="model" maxlength="80" placeholder="BMV 60 TC24"></label>
+  <label class="w"><span>Control</span><input type="text" name="controller" maxlength="80" placeholder="FANUC 0i-MF"></label>
+  <label id="mIpL"><span>Address on the shop network (leave empty if not connected)</span><input type="text" name="ip" maxlength="15" placeholder="192.168.10.11" inputmode="decimal"></label>
+  <label id="mPortL"><span>FOCAS2 port</span><input type="number" name="port" min="1" max="65535" placeholder="8193"></label>
+  <div class="w sub" id="mNote"></div>
+  <label class="w"><span>Details, one per line</span><textarea name="specs" rows="4" maxlength="1500" placeholder="Table: 1200 × 600 mm"></textarea></label>
+  <label class="w"><span>Photo</span><input type="file" id="mFile" class="field" accept="image/*"></label>
+  <div class="w err" id="mErr" role="alert"></div>
+  <div class="w acts"><button type="button" class="btn danger" id="mDel" style="margin-right:auto">Remove</button><button type="button" class="btn" id="mCancel">Cancel</button><button class="btn primary" id="mSave">Save</button></div>
+</form></dialog>
+
+<div id="dl" class="dl hidden" role="status"><span id="dlText"></span><a class="btn sm primary hidden" id="dlLink" style="text-decoration:none">Save file</a><button class="btn sm" id="dlClose" aria-label="Close">✕</button></div>
+
+<div id="login" class="login hidden"><form class="card" id="loginForm">
+  <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#191919" stroke="rgba(255,255,255,.18)"/><circle cx="30" cy="34" r="16" fill="none" stroke="#fff" stroke-width="5.8"/><circle cx="30" cy="34" r="4.5" fill="#fff"/><circle cx="47" cy="17" r="11.5" fill="#191919"/><circle cx="47" cy="17" r="8.5" fill="#0aac23"/></svg>
+  <div><h1>Machine monitor</h1><div class="sub">PMC Industrial Solutions</div></div>
+  <input type="text" name="username" autocomplete="username" value="PMC" hidden>
+  <label>Access key<input type="password" id="key" autocomplete="current-password" autocapitalize="characters" spellcheck="false" required style="margin-top:4px"></label>
+  <label class="sub"><input type="checkbox" id="keyShow"> Show the key</label>
+  <label class="sub"><input type="checkbox" id="keep" checked> Stay logged in on this device for 30 days</label>
+  <button class="btn primary" id="loginBtn">Log in</button>
+  <div class="err" id="loginMsg" role="alert"></div>
+</form></div>
+
+<div id="pv" class="pv hidden">
+  <div class="pv-head">
+    <b id="pvName" style="font-size:16px"></b><span class="sub" id="pvComment"></span>
+    <span class="sub" id="pvInfo" style="margin-right:auto"></span>
+    <input type="search" id="pvFind" placeholder="Find (Enter for next)">
+    <label class="sub"><input type="checkbox" id="pvFollow" checked> Follow the running line</label> <span class="sub" id="pvPos"></span>
+    <button class="btn sm" id="pvRefresh">Read again from CNC</button>
+    <button class="btn sm" id="pvClose">Close</button>
+  </div>
+  <div class="pv-body">
+    <div class="pv-tools" id="pvTools"></div>
+    <div class="pv-code" id="pvCode"><div id="pvSpacer"></div><div id="pvRows"></div></div>
+  </div>
+</div>
+<div id="tip"></div>
+
+<script src="config.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+// ---------------------------------------------------------------- where the data comes from
+// On the shop PC the page talks to the monitor directly. On the website, config.js holds the address of the
+// encrypted link to that PC, and every request carries the session from the login.
+const REMOTE = (window.CNC_REMOTE || "").replace(/\/$/, "");
+let token = REMOTE ? localStorage.getItem("cncToken") || sessionStorage.getItem("cncToken") || "" : "";
+let mid = localStorage.getItem("cncMachine") || "main", machines = [];
+const NOLINK = "Cannot reach the shop PC. It may be switched off, or its internet link is not running.";
+async function api(path, opt = {}) {
+  const m = mid, url = REMOTE + path + (opt.noM ? "" : (path.includes("?") ? "&" : "?") + "m=" + encodeURIComponent(m));
+  const headers = { "X-CNC-Monitor": "1" }; if (token) headers.Authorization = "Bearer " + token;
+  const init = { headers }; if (opt.body !== undefined) { init.method = "POST"; init.body = opt.body instanceof Blob ? opt.body : JSON.stringify(opt.body); }
+  let r; try { r = await fetch(url, init); } catch (e) { throw new Error(REMOTE ? NOLINK : "The monitor is not running on this PC."); }
+  if (r.status === 401 && REMOTE && !opt.login) { needLogin("Please log in again."); throw new Error("Please log in again."); }
+  if (!r.ok) { let t = ""; try { t = (await r.json()).error; } catch (e) { } throw new Error(t || (REMOTE && r.status >= 502 ? NOLINK : "The request failed (" + r.status + ").")); }
+  const v = opt.blob ? await r.blob() : await r.json();
+  if (!opt.noM && m !== mid) throw new Error("Another machine was chosen.");
+  return v;
+}
+
+// Times are always the shop's time, also when this page is open in another country.
+let TZ = -new Date().getTimezoneOffset() * 60000;
+const setTz = min => { if (min == null || min * 60000 === TZ) return; const was = histDate === ymdOf(Date.now()); TZ = min * 60000; if (was) histDate = ymdOf(Date.now()); };
+const sd = ms => new Date(ms + TZ);
+const STATES = {
+  RUNNING:   { label: "Running",   icon: "▶",  css: "--run" },
+  STOPPED:   { label: "Stopped",   icon: "❚❚", css: "--stop" },
+  IDLE:      { label: "Idle",      icon: "■",  css: "--idle", darkInk: true },
+  ALARM:     { label: "Alarm",     icon: "⚠",  css: "--alarm" },
+  EMERGENCY: { label: "E-stop",    icon: "⛔", css: "--alarm" },
+  OFFLINE:   { label: "Offline",   icon: "○",  css: "--off" },
+  NODATA:    { label: "No record", icon: "",   css: "--nodata" }
+};
+const ORDER = ["RUNNING", "STOPPED", "IDLE", "ALARM", "EMERGENCY", "OFFLINE", "NODATA"];
+// What the machine is doing, finer than the state. Greens: in cycle; oranges: paused; yellows: not running.
+const ACTS = {
+  CUT:       { label: "Cutting",                 css: "--a-cut",    note: "Feed moves (G01/G02/G03) and drilling cycles: the productive time." },
+  RAPID:     { label: "Rapid moves",             css: "--a-rapid",  note: "G00 positioning between cuts. Lower retract heights and shorter paths save this." },
+  MOVE:      { label: "Moving",                  css: "--a-rapid",  note: "Axis moves while the G-code mode could not be read." },
+  TOOL:      { label: "Tool change",             css: "--a-tool",   note: "From the last move before a tool change to the first move after it." },
+  AUX:       { label: "In-cycle waits",          css: "--a-aux",    note: "Running but not moving: spindle start, coolant, dwell (G04), waiting for an M-code to finish." },
+  HOLD:      { label: "Feed hold",               css: "--stop",     note: "The program was paused with Feed Hold." },
+  PSTOP:     { label: "Program stop",            css: "--a-pstop",  note: "M00/M01 or single block, waiting for Cycle Start." },
+  READY:     { label: "Waiting for cycle start", css: "--idle",     note: "MEMORY mode, not running: loading and unloading parts, deburring, measuring." },
+  MANUAL:    { label: "Manual / setup",          css: "--a-manual", note: "JOG, handwheel, MDI or reference return." },
+  EDIT:      { label: "Editing",                 css: "--a-edit",   note: "EDIT mode." },
+  ALARM:     { label: "Alarm",                   css: "--alarm",    note: "The CNC was in alarm." },
+  EMERGENCY: { label: "E-stop",                  css: "--a-emg",    note: "Emergency stop was pressed." },
+  OFFLINE:   { label: "CNC off / not reachable", css: "--off",      note: "The monitor ran but could not reach the CNC." },
+  NODATA:    { label: "Not recorded",            css: "--nodata",   note: "The monitor was not running, or this was before activity recording started." }
+};
+const ACT_ORDER = ["CUT", "RAPID", "MOVE", "TOOL", "AUX", "HOLD", "PSTOP", "READY", "MANUAL", "EDIT", "ALARM", "EMERGENCY", "OFFLINE", "NODATA"];
+const INCYCLE = new Set(["CUT", "RAPID", "MOVE", "TOOL", "AUX", "HOLD", "PSTOP"]);
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const pad = n => String(n).padStart(2, "0");
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const hhmm = ms => { const d = sd(ms); return pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()); };
+const hhmmss = ms => hhmm(ms) + ":" + pad(sd(ms).getUTCSeconds());
+const tfmt = (ms, span) => hhmmss(ms) + (span < 180000 ? "." + Math.floor(sd(ms).getUTCMilliseconds() / 100) : "");
+const ymdOf = ms => sd(ms).toISOString().slice(0, 10), dmy = ms => ymdOf(ms).split("-").reverse().join("-");
+function dur(ms) {
+  if (!(ms >= 0)) return "—";
+  const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+  return s < 60 ? s + "s" : h ? h + "h " + pad(m) + "m" : m + "m " + pad(s % 60) + "s";
+}
+const mmss = sec => sec >= 0 ? Math.floor(sec / 60) + ":" + pad(Math.floor(sec % 60)) : "—";
+const hours = h => h >= 0 ? Math.floor(h).toLocaleString() + " h" : "—";
+const pct = v => v >= 0 ? Math.round(v * 100) + "%" : "—";
+const n0 = v => v == null || v < 0 ? "—" : Math.round(v).toLocaleString();
+const mm = v => v == null ? "—" : v.toFixed(3);
+const jobOf = d => d.mainProg > 0 ? "O" + d.mainProg : (d.program || "");
+
+// ---------------------------------------------------------------- tooltip
+const tip = $("tip");
+function showTip(e, html) { tip.innerHTML = html; tip.style.display = "block";
+  const x = Math.min(e.clientX + 16, innerWidth - tip.offsetWidth - 8), y = Math.max(8, Math.min(e.clientY - tip.offsetHeight / 2, innerHeight - tip.offsetHeight - 8));
+  tip.style.left = (x < e.clientX + 16 ? e.clientX - tip.offsetWidth - 16 : x) + "px"; tip.style.top = y + "px"; }
+const hideTip = () => tip.style.display = "none";
+
+// ---------------------------------------------------------------- views and theme
+let view = "live";
+function showView(v) {
+  view = v; hideTip(); scrollTo(0, 0);
+  document.querySelectorAll("nav button[data-view]").forEach(x => x.classList.toggle("on", x.dataset.view === v));
+  for (const k of ["live", "history", "records", "machines"]) $(k).classList.toggle("hidden", k !== v);
+  if (v === "history") loadHistory(); else if (v === "records") loadRecords(); else if (v === "machines") loadMachines(); else { loadToday(); drawLive(); }
+}
+document.querySelectorAll("nav button[data-view]").forEach(b => b.onclick = () => showView(b.dataset.view));
+const savedTheme = localStorage.getItem("theme");
+if (savedTheme) document.documentElement.dataset.theme = savedTheme;
+$("theme").onclick = () => {
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  const cur = document.documentElement.dataset.theme || (dark ? "dark" : "light");
+  const next = cur === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = next; localStorage.setItem("theme", next);
+  redraw();
+};
+setInterval(() => { $("clock").textContent = hhmmss(Date.now()); }, 1000);
+
+// ---------------------------------------------------------------- live data (WebSocket, with polling as fallback)
+let live = null, lastMsg = 0, ws = null, wsSeq = 0, wsRetry = 1000, wsTimer = null, pollTimer = null, via = "polling";
+const arrivals = [];
+function connect() {
+  clearTimeout(wsTimer); const my = ++wsSeq; let w, all = {};
+  try { w = new WebSocket(REMOTE ? REMOTE.replace(/^http/, "ws") + "/ws" : (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws?m=" + encodeURIComponent(mid)); }
+  catch (e) { if (!REMOTE) startPolling(); return; }
+  ws = w;
+  w.onopen = () => { if (REMOTE) w.send(JSON.stringify({ token, m: mid })); if (buf.length && Date.now() - lastMsg > 3000) buf.length = 0; loadSeed(); };
+  w.onmessage = m => {
+    if (my !== wsSeq) return;
+    via = "WebSocket"; wsRetry = 1000; stopPolling(); all = Object.assign({}, all, JSON.parse(m.data)); onLive(all);   // the website link sends only what changed
+  };
+  w.onclose = e => {
+    if (my !== wsSeq) return; ws = null;
+    if (e.code === 4001) return needLogin("Please log in again.");
+    if (e.code === 4002) return pickMachine("main");
+    if (!REMOTE) startPolling();
+    wsTimer = setTimeout(connect, wsRetry); wsRetry = Math.min(15000, wsRetry * 1.6);
+  };
+}
+function disconnect() { wsSeq++; clearTimeout(wsTimer); if (ws) ws.close(); ws = null; stopPolling(); }
+if (REMOTE) {
+  setInterval(() => { if (ws && ws.readyState === 1) ws.send("{}"); }, 30000);
+  // A phone in a pocket should not use mobile data: stop after 20 seconds in the background, continue at once when back.
+  let away = null;
+  document.addEventListener("visibilitychange", () => {
+    clearTimeout(away);
+    if (document.hidden) away = setTimeout(disconnect, 20000);
+    else if (token && !ws) { connect(); loadToday(); }
+  });
+}
+function startPolling() { via = "polling"; if (!pollTimer) pollTimer = setInterval(() => api("/api/live").then(onLive).catch(() => {}), 250); }
+function stopPolling() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
+setInterval(() => {
+  if (Date.now() - lastMsg <= 6000 || (REMOTE && !token)) return;
+  setConn("bad", REMOTE ? "No link to the shop PC" : "Recorder not running");
+  $("live").classList.add("stale"); $("banner").style.background = "var(--off)"; $("banner").classList.remove("dark-ink");   // never show an old state as if it were live
+  $("stIcon").textContent = "○"; $("stName").textContent = "NO CONNECTION"; $("modeLine").textContent = lastMsg ? "Last values from " + hhmmss(live ? live.ts : lastMsg) : (REMOTE ? NOLINK : "");
+}, 2000);
+function setConn(cls, text) { const c = $("conn"); c.className = "chip " + cls; c.lastElementChild.textContent = text; }
+
+function onLive(d) {
+  live = d; lastMsg = Date.now(); setTz(d.tz); recUi(d);
+  pushLive(d);
+  $("machine").textContent = d.machine || ""; document.title = (d.machine || "CNC") + " - " + (STATES[d.state] || {}).label;
+  setLight(d.state);
+  const now = Date.now(); arrivals.push(now); while (arrivals[0] < now - 2000) arrivals.shift();
+  const rate = arrivals.length / 2;
+  if (d.connected) setConn("ok", innerWidth > 760 ? "Live · " + (rate >= 10 ? Math.round(rate) : rate.toFixed(1)) + " updates/s" : "Live " + Math.round(rate) + "/s"); else setConn("bad", "CNC not reachable");
+  $("conn").title = "Updates arrive by " + via + (d.connected && d.readMs != null ? ". The CNC took " + d.readMs + " ms to answer the last reading." : "");
+  $("live").classList.toggle("stale", !d.connected);
+
+  const st = STATES[d.state] || STATES.OFFLINE, b = $("banner"), act = ACTS[d.act];
+  b.style.background = "var(" + st.css + ")"; b.classList.toggle("dark-ink", !!st.darkInk);
+  $("stIcon").textContent = st.icon; $("stName").textContent = st.label.toUpperCase();
+  $("prog").textContent = d.program || "—";
+  $("comment").textContent = d.comment ? "· " + d.comment : "";
+  $("modeLine").textContent = d.connected
+    ? [act && d.act !== d.state ? act.label : "", d.mode, d.run, d.seq ? "N" + d.seq : "", d.mainProg && ("O" + d.mainProg) !== d.program ? "main O" + d.mainProg : ""].filter(Boolean).join(" · ")
+    : (d.error || "Waiting for the CNC");
+  $("since").textContent = d.stateSince ? "for " + dur(d.ts - d.stateSince) : "";
+  $("sinceSub").textContent = d.stateSince ? "since " + hhmm(d.stateSince) : "";
+
+  // tool
+  const ti = liveTools.find(t => t.line === d.toolLine) || liveTools.find(t => t.t === d.tool);
+  $("tool").textContent = d.tool >= 0 ? "T" + d.tool : "—";
+  $("toolDesc").textContent = d.tool >= 0 ? (d.toolDesc || (ti && ti.desc) || "no description in the program") : (d.connected ? "starts showing when a program runs" : "");
+  $("toolOfs").textContent = [ti && ti.lenGeo != null ? "H" + ti.h + " length " + mm(ti.lenGeo) + (ti.lenWear ? " (wear " + mm(ti.lenWear) + ")" : "") : "",
+    ti && ti.radGeo != null ? "D" + ti.d + " radius " + mm(ti.radGeo) : "", d.tCmd >= 0 && d.tCmd !== d.tool ? "next tool T" + d.tCmd : ""].filter(Boolean).join(" · ");
+
+  $("parts").textContent = d.parts >= 0 ? d.parts.toLocaleString() : "—";
+  $("partsSub").textContent = (d.partsRequired > 0 ? "of " + d.partsRequired.toLocaleString() + " required" : "no target set") + (d.partsTotal >= 0 ? " · total " + d.partsTotal.toLocaleString() : "");
+  $("partsBar").style.width = d.partsRequired > 0 ? Math.min(100, d.parts / d.partsRequired * 100) + "%" : "0";
+  const running = d.state === "RUNNING" || d.state === "STOPPED";
+  $("cycleTitle").textContent = running ? "Current cycle" : "Last cycle";
+  $("cycle").textContent = mmss(running ? d.cycleSec : d.lastCycleSec || d.cycleSec);
+  $("cycleSub").textContent = (running && d.lastCycleSec ? "last part " + mmss(d.lastCycleSec) : "") + (d.lastPartTs ? (running && d.lastCycleSec ? " · " : "") + "last part at " + hhmm(d.lastPartTs) : "");
+  $("rpm").textContent = d.connected ? d.speed.toLocaleString() : "—";
+  $("spLoad").textContent = d.connected ? d.spindleLoad + "%" : "—";
+  $("spBar").style.width = Math.min(100, Math.max(0, d.spindleLoad)) + "%";
+  $("feed").textContent = d.connected ? Math.round(d.feed).toLocaleString() : "—";
+  const o = v => v >= 0 ? v + "%" : "n/a";
+  $("ovr").textContent = "Overrides: feed " + o(d.feedOvr) + " · rapid " + (d.rapidOvr === 0 ? "F0" : o(d.rapidOvr)) + " · spindle " + o(d.spindleOvr);
+
+  // block being executed
+  $("block").textContent = d.block || "—";
+  const g = d.gmode >= 0 && d.gmode <= 3 ? "G0" + d.gmode : "";
+  $("blockSub").textContent = [d.line >= 0 && d.lines ? "Line " + (d.line + 1).toLocaleString() + " of " + d.lines.toLocaleString() : "",
+    d.inSub ? "in sub-program " + d.program : "", g, d.canned ? "canned cycle" : "", act ? act.label : "",
+    d.progStatus === "reading" ? "reading the program from the CNC…" : d.progStatus && d.progStatus.startsWith("error") ? "program copy: " + d.progStatus : ""].filter(Boolean).join(" · ");
+  $("openProg").disabled = !jobOf(d);
+  const job = jobOf(d);
+  if (job && (job !== liveJob || (d.progStatus === "ready" && liveJobStatus !== "ready"))) loadLiveTools(job);
+  liveJobStatus = d.progStatus;
+
+  $("axes").innerHTML = (d.axes || []).map(a =>
+    `<tr><td><b>${esc(a.name)}</b></td><td class="r">${a.abs.toFixed(4)}</td><td class="r">${a.mach.toFixed(4)}</td>
+     <td><div style="display:flex;gap:8px;align-items:center"><div class="meter" style="flex:1"><div style="width:${Math.min(100, Math.max(0, a.load))}%"></div></div><span class="num" style="width:38px;text-align:right">${Math.round(a.load)}%</span></div></td></tr>`).join("")
+    || `<tr><td colspan="4" class="empty">No position data</td></tr>`;
+  $("alarms").innerHTML = (d.alarms || []).length
+    ? d.alarms.map(a => `<div class="alarm-row"><span>⚠</span><div><b>${a.number}</b> ${esc(a.text)}</div></div>`).join("")
+    : `<div class="empty">${d.connected ? "✓ No active alarms" + (d.alarm && d.alarm !== "ALARM" ? " · CNC reports: " + esc(d.alarm) : "") : "—"}</div>`;
+  $("tOn").textContent = hours(d.powerOnH); $("tRun").textContent = hours(d.runH); $("tCut").textContent = hours(d.cuttingH);
+  $("cncInfo").textContent = d.cncInfo || "";
+  if (!$("pv").classList.contains("hidden")) pvFollowLive();
+}
+
+// The logo light (header, tab and window icon) shows the machine state.
+const LIGHT = { RUNNING: "#0aac23", STOPPED: "#f18a59", IDLE: "#fbb315", ALARM: "#dc3c3d", EMERGENCY: "#dc3c3d", OFFLINE: "#9c9c9c" };
+let lightShown = "";
+function setLight(state) {
+  const c = LIGHT[state] || LIGHT.OFFLINE; if (c === lightShown) return; lightShown = c;
+  $("logoLight").setAttribute("fill", c);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#191919"/><circle cx="30" cy="34" r="16" fill="none" stroke="#fff" stroke-width="5.8"/><circle cx="30" cy="34" r="4.5" fill="#fff"/><circle cx="47" cy="17" r="11.5" fill="#191919"/><circle cx="47" cy="17" r="8.5" fill="${c}"/></svg>`;
+  $("favicon").href = "data:image/svg+xml," + encodeURIComponent(svg);
+}
+
+// Tools of the running program (descriptions and offsets) for the tool tile.
+let liveTools = [], liveJob = "", liveJobStatus = "";
+function loadLiveTools(job) {
+  liveJob = job;
+  api("/api/program?text=0&name=" + encodeURIComponent(job)).then(p => { if (p.name === liveJob.toUpperCase()) liveTools = p.tools || []; }).catch(() => {});
+}
+$("openProg").onclick = () => live && openProgram(jobOf(live));
+
+// ---------------------------------------------------------------- live trend: every reading from the WebSocket
+const buf = []; let seed = null, liveWin = 10;
+function pushLive(d) {
+  const inCyc = INCYCLE.has(d.act);
+  buf.push([d.ts, d.state, d.act, inCyc && d.tool >= 0 ? d.tool : -1, jobOf(d), d.connected ? d.feed : null, d.connected ? d.speed : null,
+    d.connected ? d.spindleLoad : null, d.feedOvr >= 0 ? d.feedOvr : null, d.spindleOvr >= 0 ? d.spindleOvr : null, d.toolDesc]);
+  while (buf.length && buf[0][0] < d.ts - 31 * 60000) buf.shift();
+}
+function loadSeed() {   // the recorded half hour before this page opened
+  const to = Date.now() + 60000; api(`/api/range?from=${to - 32 * 60000}&to=${to}&px=1400`).then(r => seed = r).catch(() => {});
+}
+document.querySelectorAll("[data-win]").forEach(b => b.onclick = () => {
+  liveWin = +b.dataset.win; document.querySelectorAll("[data-win]").forEach(x => x.classList.toggle("on", x === b)); drawLive();
+});
+function extSeg(arr, cur, s, e, vals) {
+  if (cur && Math.abs(cur[1] - s) < 50 && vals.every((v, i) => cur[2 + i] === v)) { cur[1] = e; return cur; }
+  const n = [s, e, ...vals]; arr.push(n); return n;
+}
+function liveData(t0, t1, px) {
+  const b0 = buf.length ? buf[0][0] : Infinity;
+  const D = { states: [], acts: [], tools: [], series: { feed: [], speed: [], load: [], fovr: [], sovr: [] }, toolDesc: {} };
+  if (seed) {
+    const clip = segs => (segs || []).filter(s => s[0] < b0 && s[1] > t0).map(s => { const c = s.slice(); c[1] = Math.min(c[1], b0); return c; });
+    D.states = clip(seed.states); D.acts = clip(seed.acts); D.tools = clip(seed.tools);
+    for (const k in D.series) D.series[k] = (seed.series[k] || []).filter(p => p[0] < b0 && p[0] >= t0 - 60000);
+    for (const t of seed.toolStats || []) D.toolDesc[t.program + "|" + t.tool] = t.desc;
+  }
+  let ps = null, pa = null, pt = null, prevT = 0;
+  const keys = ["feed", "speed", "load", "fovr", "sovr"], raw = { feed: [], speed: [], load: [], fovr: [], sovr: [] };
+  for (let i = 0; i < buf.length; i++) {
+    const r = buf[i], t = r[0]; if (t < t0 - 2000) { prevT = t; continue; }
+    const e = Math.min(i + 1 < buf.length ? buf[i + 1][0] : t + 150, t + 2000);
+    ps = extSeg(D.states, ps, t, e, [r[1], r[4]]);
+    pa = extSeg(D.acts, pa, t, e, [r[2], r[4], r[3]]);
+    pt = r[3] >= 0 ? extSeg(D.tools, pt, t, e, [r[4], r[3]]) : null;
+    if (r[10] && r[3] >= 0) D.toolDesc[r[4] + "|" + r[3]] = r[10];
+    const gap = prevT && t - prevT > 5000;
+    keys.forEach((k, j) => { if (gap) raw[k].push([prevT + 1, null]); if (r[5 + j] != null) raw[k].push(j === 0 && r[2] === "RAPID" ? [t, r[5], 1] : [t, r[5 + j]]); });
+    prevT = t;
+  }
+  keys.forEach(k => D.series[k] = D.series[k].concat(decimate(raw[k], t0, t1, px)));
+  return D;
+}
+function decimate(pts, t0, t1, px) {
+  if (pts.length <= px * 2) return pts;
+  const out = []; let cb = null, lo = null, hi = null;
+  const flush = () => { if (!lo) return; if (lo === hi) out.push(lo); else if (lo[0] < hi[0]) out.push(lo, hi); else out.push(hi, lo); lo = hi = null; };
+  for (const p of pts) {
+    if (p[1] == null) { flush(); out.push(p); cb = null; continue; }
+    const b = Math.floor((p[0] - t0) / (t1 - t0) * px);
+    if (b !== cb) { flush(); cb = b; }
+    if (!lo || p[1] < lo[1]) lo = p; if (!hi || p[1] > hi[1]) hi = p;
+  }
+  flush(); return out;
+}
+function drawLive() {
+  if (view !== "live" || document.hidden || touching) return;
+  const el = $("liveLanes"), t1 = live ? live.ts : Date.now(), t0 = t1 - liveWin * 60000;
+  const D = liveData(t0, t1, Math.max(200, el.clientWidth));
+  lanes(el, D, t0, t1, { tol: 1500 });
+  laneLegend($("liveLegend"), D);
+  $("liveNote").textContent = "· every reading (" + (buf.length ? Math.round(buf.length / Math.max(1, (buf[buf.length - 1][0] - buf[0][0]) / 1000)) : 0) + "/s), earlier part from the recording";
+}
+setInterval(drawLive, 500);
+
+// ---------------------------------------------------------------- stacked time lanes (live trend and history)
+const LANE_DEFS = [
+  { k: "states", type: "band", h: 14, label: "Machine" },
+  { k: "acts",   type: "band", h: 14, label: "Activity" },
+  { k: "tools",  type: "tool", h: 20, label: "Tool" },
+  { k: "feed",   type: "line", h: 110, label: "Feed", unit: "mm/min", floor: 100 },
+  { k: "speed",  type: "line", h: 110, label: "Spindle speed", unit: "rpm", floor: 100 },
+  { k: "load",   type: "line", h: 80, label: "Spindle load", unit: "%", floor: 100 },
+  { k: "fovr",   type: "line", h: 50, label: "Feed override", unit: "%", floor: 100 }
+];
+const STEPS = [1e3, 2e3, 5e3, 1e4, 15e3, 3e4, 6e4, 12e4, 3e5, 6e5, 9e5, 18e5, 36e5, 72e5, 108e5, 216e5, 432e5];
+function timeTicks(t0, t1, PW) {
+  const span = t1 - t0, step = STEPS.find(s => span / s <= PW / 85) || 864e5, off = TZ, out = [];
+  for (let t = Math.ceil((t0 + off) / step) * step - off; t <= t1; t += step) out.push(t);
+  out.step = step; return out;
+}
+function lowerBound(a, t) { let lo = 0, hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m][0] < t) lo = m + 1; else hi = m; } return lo; }
+// The value in force at time t: the last reading at or before t (each reading holds until the next one).
+function holdAt(pts, t) {
+  if (!pts || !pts.length) return null;
+  const i = lowerBound(pts, t + 1) - 1; if (i < 0) return null;
+  const p = pts[i]; return p[1] == null || t - p[0] > 31000 ? null : p;
+}
+let feedFull = localStorage.getItem("feedFull") === "1";   // feed axis: fit to cutting feed (default) or to rapids too
+function nearest(pts, t, tol) {
+  if (!pts || !pts.length) return null;
+  const i = lowerBound(pts, t); let best = null, bd = tol;
+  for (let j = i - 2; j <= i + 1; j++) { const p = pts[j]; if (p && p[1] != null && Math.abs(p[0] - t) <= bd) { bd = Math.abs(p[0] - t); best = p; } }
+  return best;
+}
+function segAt(segs, t) {
+  if (!segs || !segs.length) return null;
+  let lo = 0, hi = segs.length - 1, r = -1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (segs[m][0] <= t) { r = m; lo = m + 1; } else hi = m - 1; }
+  for (let i = r; i >= 0 && i > r - 4; i--) if (segs[i][0] <= t && t < segs[i][1]) return segs[i];
+  return null;
+}
+// One colour per screen pixel (the activity that took most of that pixel's time), merged into runs.
+function bandRuns(segs, t0, t1, PW, keyOf) {
+  const n = Math.max(1, Math.ceil(PW)), per = (t1 - t0) / n, best = new Array(n).fill(null), bd = new Float64Array(n);
+  for (const sg of segs || []) {
+    const a = Math.max(sg[0], t0), b = Math.min(sg[1], t1); if (b <= a) continue;
+    const c0 = Math.max(0, Math.floor((a - t0) / per)), c1 = Math.min(n - 1, Math.floor((b - t0) / per - 1e-9));
+    for (let c = c0 + 1; c < c1; c++) { bd[c] = per; best[c] = sg; }
+    for (const c of c0 === c1 ? [c0] : [c0, c1]) { const ca = t0 + c * per, d = Math.min(b, ca + per) - Math.max(a, ca); if (d > bd[c]) { bd[c] = d; best[c] = sg; } }
+  }
+  const runs = []; let cur = null;
+  for (let c = 0; c < n; c++) {
+    const sg = best[c]; if (!sg) { cur = null; continue; }
+    const k = keyOf(sg);
+    if (cur && cur.k === k) cur.c1 = c; else { cur = { k, c0: c, c1: c, seg: sg }; runs.push(cur); }
+  }
+  return runs;
+}
+function palette() {
+  const cs = getComputedStyle(document.documentElement), g = v => cs.getPropertyValue(v).trim(), p = {};
+  for (const k in STATES) p["s:" + k] = g(STATES[k].css);
+  for (const k in ACTS) p["a:" + k] = g(ACTS[k].css);
+  ["--ink", "--ink2", "--grid", "--axis", "--series", "--rapidline", "--surface", "--tool1", "--tool2", "--nodata"].forEach(v => p[v] = g(v));
+  return p;
+}
+const fmtNum = v => v >= 10000 ? (v / 1000).toLocaleString() + "k" : Math.round(v).toLocaleString();
+let clipSeq = 0, touching = false;
+function lanes(el, D, t0, t1, opt = {}) {
+  const small = el.clientWidth < 560, P = palette(), L = small ? 54 : 92, R = small ? 4 : 14, GAP = 10, HEAD = 16, AX = 22;
+  let y = 4; const rows = [];
+  for (const def of LANE_DEFS) { const top = y + (def.type === "line" ? HEAD : 0); rows.push({ def, top }); y = top + def.h + GAP; }
+  const H = y - GAP + AX, [s, W] = svg(el, H); if (W < 160) return;
+  const PW = W - L - R, span = t1 - t0, x = t => L + (t - t0) / span * PW, tAt = px => t0 + (px - L) / PW * span;
+  const cid = "cl" + (++clipSeq), cp = add(add(s, "defs", {}), "clipPath", { id: cid });
+  add(cp, "rect", { x: L, y: 0, width: PW, height: H });
+  const ticks = timeTicks(t0, t1, PW);
+  for (const tk of ticks) {
+    const px = x(tk);
+    add(s, "line", { x1: px, x2: px, y1: 0, y2: H - AX, stroke: P["--grid"] });
+    add(s, "text", { x: px, y: H - 6, "text-anchor": "middle" }).textContent = ticks.step < 6e4 ? hhmmss(tk) : hhmm(tk);
+  }
+  const marks = [], toggles = [], layers = [];
+  for (const r of rows) {
+    const d = r.def, g = add(add(s, "g", { "clip-path": `url(#${cid})` }), "g", {}); layers.push(g);
+    if (d.type !== "line") {
+      add(s, "text", { x: L - 8, y: r.top + d.h / 2 + 4, "text-anchor": "end" }).textContent = d.label;
+      add(g, "rect", { x: L, y: r.top, width: PW, height: d.h, fill: P["--nodata"] });
+      const isTool = d.type === "tool", keyOf = isTool ? sg => sg[2] + "|" + sg[3] : sg => sg[2];
+      let n = 0;
+      for (const run of bandRuns(D[d.k], t0, t1, PW, keyOf)) {
+        const sg = run.seg, rx = L + run.c0 * PW / Math.ceil(PW), rw = (run.c1 - run.c0 + 1) * PW / Math.ceil(PW);
+        const fill = isTool ? P[n++ % 2 ? "--tool2" : "--tool1"] : P[(d.k === "states" ? "s:" : "a:") + sg[2]] || P["--axis"];
+        add(g, "rect", { x: rx, y: r.top, width: rw, height: d.h, fill });
+        if (isTool && rw > 30) add(g, "text", { x: rx + rw / 2, y: r.top + d.h / 2 + 4, "text-anchor": "middle", style: "fill:" + P["--ink"] + ";font-weight:600" }).textContent = "T" + sg[3];
+      }
+    } else {
+      const pts = (D.series && D.series[d.k]) || [];
+      const i0 = Math.max(0, lowerBound(pts, t0) - 1), i1 = Math.min(pts.length, lowerBound(pts, t1) + 1);
+      // Feed: rapid moves (flag p[2]) run at 10-50 m/min and would flatten the cutting feed, so by default the
+      // axis fits the cutting feed and rapids are drawn lighter, cut off at the top. The tooltip has their value.
+      const isFeed = d.k === "feed"; let mx = d.floor || 1, mxR = 0, cutPos = false;
+      for (let i = i0; i < i1; i++) {
+        const p = pts[i]; if (p[1] == null) continue;
+        if (isFeed && p[2]) { if (p[1] > mxR) mxR = p[1]; } else { if (p[1] > mx) mx = p[1]; if (p[1] > 0) cutPos = true; }
+      }
+      const clipR = isFeed && mxR > mx && !feedFull && cutPos;
+      if (isFeed && !clipR) mx = Math.max(mx, mxR);
+      const max = niceMax(mx), yv = v => r.top + d.h - Math.min(v, max) / max * d.h;
+      add(s, "text", { x: L, y: r.top - 5, style: "fill:" + P["--ink"] + ";font-weight:600" }).textContent = d.label + " (" + d.unit + ")";
+      if (isFeed && mxR > 0 && cutPos) toggles.push({ y: r.top - 5, text: small ? (clipR ? "show full rapids" : "fit to cutting") : clipR ? "Rapids (light) cut off at " + fmtNum(max) + " · show full height" : "Rapids at full height · fit to cutting feed" });
+      for (const f of [0, 0.5, 1]) {
+        const py = yv(max * f);
+        add(s, "line", { x1: L, x2: L + PW, y1: py, y2: py, stroke: f ? P["--grid"] : P["--axis"] });
+        add(s, "text", { x: L - 8, y: py + 4, "text-anchor": "end" }).textContent = fmtNum(max * f);
+      }
+      // Steps, not slopes: each reading holds until the next one, which is how the CNC reported it.
+      const path = { c: { d: "", x: NaN, y: NaN }, r: { d: "", x: NaN, y: NaN } };
+      const seg = (k, xa, ya, xb, yb) => {
+        const q = path[k]; if (q.x !== xa || q.y !== ya) q.d += "M" + xa.toFixed(1) + "," + ya.toFixed(1);
+        q.d += ya === yb ? "H" + xb.toFixed(1) : "V" + yb.toFixed(1); q.x = xb; q.y = yb;
+      };
+      let prev = null, cnt = 0;
+      for (let i = i0; i < i1; i++) {
+        const p = pts[i];
+        if (prev) {
+          const xa = x(prev[0]), xb = x(p[0]), ya = yv(prev[1]);
+          seg(prev[2] ? "r" : "c", xa, ya, xb, ya);
+          if (p[1] != null) seg(prev[2] || p[2] ? "r" : "c", xb, ya, xb, yv(p[1]));
+        }
+        if (p[1] == null) { prev = null; continue; }
+        prev = p; cnt++;
+      }
+      if (prev) { const xa = x(prev[0]); seg(prev[2] ? "r" : "c", xa, yv(prev[1]), Math.max(xa + 1, x(Math.min(t1, prev[0] + 1000))), yv(prev[1])); }
+      if (path.r.d) add(g, "path", { d: path.r.d, fill: "none", stroke: P["--rapidline"], "stroke-width": 1.4 });
+      if (path.c.d) add(g, "path", { d: path.c.d, fill: "none", stroke: P["--series"], "stroke-width": 1.6 });
+      if (!cnt) add(s, "text", { x: L + PW / 2, y: r.top + d.h / 2 + 4, "text-anchor": "middle" }).textContent = "Nothing recorded here";
+      marks.push({ k: d.k, pts, yv, dot: add(s, "circle", { r: 4, fill: P["--series"], stroke: P["--surface"], "stroke-width": 2, visibility: "hidden" }) });
+    }
+  }
+  if (opt.now && opt.now > t0 && opt.now < t1) add(s, "line", { x1: x(opt.now), x2: x(opt.now), y1: 0, y2: H - AX, stroke: P["--ink"], "stroke-width": 1.5 });
+
+  const cross = add(s, "line", { y1: 0, y2: H - AX, stroke: P["--ink2"], "stroke-dasharray": "3 3", visibility: "hidden" });
+  const sel = add(s, "rect", { y: 0, height: H - AX, fill: P["--series"], "fill-opacity": 0.14, stroke: P["--series"], visibility: "hidden" });
+  const hit = add(s, "rect", { x: L, y: 0, width: PW, height: H - AX, fill: "transparent", style: "touch-action:pan-y;cursor:" + (opt.onZoom ? "crosshair" : "default") });
+  let drag = null;
+  const pxOf = e => Math.max(L, Math.min(L + PW, e.clientX - s.getBoundingClientRect().left));
+  const hide = () => { hideTip(); cross.setAttribute("visibility", "hidden"); marks.forEach(m => m.dot.setAttribute("visibility", "hidden")); };
+  hit.onmousedown = e => { if (opt.onZoom && e.button === 0) { drag = pxOf(e); e.preventDefault(); } };
+  hit.onmousemove = e => {
+    const p = pxOf(e);
+    if (drag != null) { sel.setAttribute("x", Math.min(drag, p)); sel.setAttribute("width", Math.abs(p - drag)); sel.setAttribute("visibility", "visible"); }
+    cross.setAttribute("x1", p); cross.setAttribute("x2", p); cross.setAttribute("visibility", "visible");
+    const t = tAt(p), v = {};
+    for (const m of marks) {
+      const q = holdAt(m.pts, t); v[m.k] = q;
+      if (q) { m.dot.setAttribute("cx", p); m.dot.setAttribute("cy", m.yv(q[1])); m.dot.setAttribute("visibility", "visible"); }
+      else m.dot.setAttribute("visibility", "hidden");
+    }
+    v.sovr = holdAt(D.series && D.series.sovr, t);
+    showTip(e, laneTip(D, t, v, span));
+  };
+  hit.onmouseup = e => {
+    if (drag == null) return;
+    const p = pxOf(e), a = Math.min(drag, p), b = Math.max(drag, p);
+    drag = null; sel.setAttribute("visibility", "hidden");
+    if (b - a > 6) opt.onZoom(tAt(a), tAt(b));
+  };
+  hit.onmouseleave = () => { drag = null; sel.setAttribute("visibility", "hidden"); hide(); };
+  if (opt.onZoom) hit.addEventListener("wheel", e => {
+    e.preventDefault();
+    const tc = tAt(pxOf(e)), f = e.deltaY > 0 ? 1.4 : 1 / 1.4;
+    opt.onZoom(tc - (tc - t0) * f, tc + (t1 - tc) * f);
+  }, { passive: false });
+  if (opt.onReset) hit.ondblclick = () => opt.onReset();
+  // Touch: one finger reads values along the line, two fingers zoom and move.
+  const two = e => [...e.touches].map(pxOf).sort((a, b) => a - b); let pin = null;
+  const stop = () => { touching = false; pin = null; clearTimeout(lanes.t); lanes.t = setTimeout(hide, 3000); };
+  hit.addEventListener("touchstart", e => {
+    clearTimeout(lanes.t); touching = true;
+    if (e.touches.length === 2 && opt.onZoom) { e.preventDefault(); hide(); const p = two(e); pin = { a: tAt(p[0]), b: tAt(p[1]), z: null }; }
+    else if (e.touches.length === 1) hit.onmousemove(e.touches[0]);
+  }, { passive: false });
+  hit.addEventListener("touchmove", e => {
+    if (pin && e.touches.length === 2) {
+      e.preventDefault(); const p = two(e), k = Math.max(1, pin.b - pin.a) / Math.max(24, p[1] - p[0]), n0 = pin.a - (p[0] - L) * k, sp = PW * k, f = span / sp;
+      pin.z = [n0, n0 + sp]; layers.forEach(g => g.setAttribute("transform", `translate(${L + (t0 - n0) / sp * PW - L * f},0) scale(${f},1)`));
+    } else if (!pin && e.touches.length === 1) hit.onmousemove(e.touches[0]);
+  }, { passive: false });
+  hit.addEventListener("touchend", e => { if (e.touches.length) return; const z = pin && pin.z; stop(); if (z) opt.onZoom(z[0], z[1]); });
+  hit.addEventListener("touchcancel", () => { layers.forEach(g => g.removeAttribute("transform")); stop(); });
+  for (const tg of toggles) {   // above the hit area, so it can be clicked
+    const a = add(s, "text", { x: L + PW, y: tg.y, "text-anchor": "end", style: "fill:" + P["--series"] + ";cursor:pointer;text-decoration:underline" });
+    a.textContent = tg.text;
+    a.onclick = () => { feedFull = !feedFull; localStorage.setItem("feedFull", feedFull ? "1" : "0"); if (view === "live") drawLive(); else drawRange(); };
+  }
+}
+function laneTip(D, t, v, span) {
+  const st = segAt(D.states, t), ac = segAt(D.acts, t), tl = segAt(D.tools, t);
+  let h = `<b>${tfmt(t, span)}</b>`;
+  h += st && STATES[st[2]] ? `<br><span class="sw" style="background:var(${STATES[st[2]].css})"></span>${STATES[st[2]].label}${st[3] ? " · " + esc(st[3]) : ""}` : "<br>Not recorded";
+  if (ac && ACTS[ac[2]] && ac[2] !== (st && st[2])) h += `<br><span class="sw" style="background:var(${ACTS[ac[2]].css})"></span>${ACTS[ac[2]].label}`;
+  if (tl) { const desc = D.toolDesc && D.toolDesc[tl[2] + "|" + tl[3]]; h += `<br><b>T${tl[3]}</b>${desc ? " · " + esc(desc) : ""}`; }
+  const f = (q, unit) => q ? Math.round(q[1]).toLocaleString() + unit : "—";
+  h += `<br>Feed ${f(v.feed, " mm/min")}${v.feed && v.feed[2] ? " (rapid)" : ""} · ${f(v.speed, " rpm")}<br>Spindle load ${f(v.load, "%")}`;
+  h += `<br>Overrides: feed ${f(v.fovr, "%")} · spindle ${f(v.sovr, "%")}`;
+  return h;
+}
+function laneLegend(el, D) {
+  const st = new Set((D.states || []).map(s => s[2])), ac = new Set((D.acts || []).map(s => s[2]));
+  el.innerHTML = `<b>Machine</b>` + ORDER.filter(k => st.has(k)).map(k => `<span><span class="sw" style="background:var(${STATES[k].css})"></span>${STATES[k].label}</span>`).join("")
+    + (ac.size ? `<b style="margin-left:10px">Activity</b>` + ACT_ORDER.filter(k => ac.has(k)).map(k => `<span title="${esc(ACTS[k].note)}"><span class="sw" style="background:var(${ACTS[k].css})"></span>${ACTS[k].label}</span>`).join("") : "");
+}
+
+// ---------------------------------------------------------------- today (live view)
+let today = null;
+function loadToday() { api("/api/day").then(d => { setTz(d.tz); today = d; drawToday(); }).catch(() => {}); }
+function drawToday() {
+  if (!today) return;
+  const s = today.summary;
+  $("util").textContent = pct(s.utilization);
+  $("utilSub").textContent = "utilization · " + s.parts + " parts today" + (s.medianCycle ? " · median cycle " + mmss(s.medianCycle) : "");
+  timeline($("liveTimeline"), today);
+  $("todayLegend").innerHTML = ORDER.filter(k => s[k] > 0 || k === "RUNNING").map(k =>
+    `<span><span class="sw" style="background:var(${STATES[k].css})"></span>${STATES[k].label} ${dur(s[k])}</span>`).join("");
+}
+setInterval(() => { if (document.hidden || (REMOTE && !token)) return; if (view === "live") loadToday(); else if (view === "history" && histDate === ymdOf(Date.now())) refreshHistory(); }, 30000);
+
+// ---------------------------------------------------------------- history
+let hist = null, histDate = ymdOf(Date.now()), histZoom = null;
+const hr = { full0: 0, full1: 0, t0: 0, t1: 0, data: null, seq: 0, timer: null };
+function loadHistory() {
+  $("date").value = histDate;
+  api("/api/day?date=" + histDate).then(d => {
+    setTz(d.tz); hist = d; const isToday = histDate === ymdOf(Date.now());
+    hr.full0 = d.start; hr.full1 = isToday ? Math.min(d.end, d.now + 60000) : d.end;
+    hr.t0 = hr.full0; hr.t1 = hr.full1; hr.data = null;
+    if (histZoom) { hr.t0 = Math.max(hr.full0, histZoom[0] - 2000); hr.t1 = Math.max(hr.t0 + 20000, Math.min(hr.full1, histZoom[1] + 2000)); histZoom = null; }
+    drawDay(); loadRange(0);
+  }).catch(e => $("dayNote").textContent = "Could not load: " + e.message);
+}
+function refreshHistory() {
+  if (!hist) return;
+  api("/api/day?date=" + histDate).then(d => {
+    const follow = hr.t1 >= hr.full1 - 1000; hist = d;
+    const old = hr.full1; hr.full1 = Math.min(d.end, d.now + 60000);
+    if (follow && hr.t0 === hr.full0) hr.t1 = hr.full1; else if (follow) { hr.t1 += hr.full1 - old; hr.t0 += hr.full1 - old; }
+    drawDay(); loadRange(0);
+  }).catch(() => {});
+}
+function shiftDay(n) { histDate = new Date(Date.parse(histDate + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10); loadHistory(); }
+$("prevDay").onclick = () => shiftDay(-1); $("nextDay").onclick = () => shiftDay(1);
+$("today").onclick = () => { histDate = ymdOf(Date.now()); loadHistory(); };
+$("date").onchange = e => { if (e.target.value) { histDate = e.target.value; loadHistory(); } };
+
+function zoomTo(a, b) {
+  const minSpan = 20000, full = hr.full1 - hr.full0;
+  if (b - a < minSpan) { const c = (a + b) / 2; a = c - minSpan / 2; b = c + minSpan / 2; }
+  if (b - a > full) { a = hr.full0; b = hr.full1; }
+  if (a < hr.full0) { b += hr.full0 - a; a = hr.full0; }
+  if (b > hr.full1) { a -= b - hr.full1; b = hr.full1; }
+  hr.t0 = Math.round(a); hr.t1 = Math.round(b);
+  drawRange(); loadRange(250);
+}
+$("hAll").onclick = () => zoomTo(hr.full0, hr.full1);
+$("hOut").onclick = () => { const c = (hr.t0 + hr.t1) / 2, s = (hr.t1 - hr.t0) * 2; zoomTo(c - s / 2, c + s / 2); };
+$("hPanL").onclick = () => { const s = hr.t1 - hr.t0; zoomTo(hr.t0 - s / 2, hr.t1 - s / 2); };
+$("hPanR").onclick = () => { const s = hr.t1 - hr.t0; zoomTo(hr.t0 + s / 2, hr.t1 + s / 2); };
+
+function loadRange(delay) {
+  clearTimeout(hr.timer);
+  hr.timer = setTimeout(() => {
+    const seq = ++hr.seq, px = Math.max(200, $("hLanes").clientWidth - 60);
+    api(`/api/range?from=${hr.t0}&to=${hr.t1}&px=${px}`).then(r => { if (seq === hr.seq) { hr.data = r; drawRange(); } }).catch(() => {});
+  }, delay);
+}
+function rangeD(r) {
+  const D = { states: r.states, acts: r.acts, tools: r.tools, series: r.series, toolDesc: {} };
+  for (const t of r.toolStats || []) D.toolDesc[t.program + "|" + t.tool] = t.desc;
+  return D;
+}
+function drawDay() {
+  const d = hist, s = d.summary, on = ORDER.slice(0, 5).reduce((t, k) => t + s[k], 0), a = s.acts || {};
+  $("dayNote").textContent = d.states.length ? "" : "No recording for this day.";
+  $("hUtil").textContent = pct(s.utilization);
+  $("hRun").textContent = dur(s.RUNNING); $("hOn").textContent = "of " + dur(on) + " powered on";
+  $("hCut").textContent = a.CUT ? dur(a.CUT) : "—";
+  $("hCutSub").textContent = a.CUT && s.RUNNING ? Math.round(a.CUT / s.RUNNING * 100) + "% of running time is feed moves" : "feed moves only (recorded from this version on)";
+  $("hParts").textContent = s.parts.toLocaleString();
+  $("hCycle").textContent = s.medianCycle ? mmss(s.medianCycle) : "—";
+  $("hCycleSub").textContent = s.avgCycle ? "median per part · average " + mmss(s.avgCycle) : "median per part";
+  $("hAlarms").textContent = s.alarms;
+
+  const hourLabels = d.hourly.map((_, h) => pad(h) + ":00");
+  bars($("hHourly"), d.hourly, hourLabels, v => v + (v === 1 ? " part" : " parts"));
+  $("hHourlyTable").innerHTML = table(["Hour", "Parts"], d.hourly.map((v, h) => [hourLabels[h] + "–" + pad((h + 1) % 24) + ":00", v]).filter(r => r[1] > 0));
+  const pts = d.parts.filter(p => p[4] != null).map(p => ({ t: p[0], v: p[4], html: `<b>${hhmmss(p[0])}</b><br>${esc(p[1])} · part ${p[2]}<br>Cycle ${mmss(p[4])}` }));
+  dots($("hCycles"), pts, d.start, d.end);
+  $("hCyclesTable").innerHTML = table(["Time", "Program", "Count", "Cycle", "Part-to-part"],
+    d.parts.slice().reverse().map(p => [hhmmss(p[0]), p[1], p[2], mmss(p[4]), p[5] != null ? mmss(p[5]) : "—"]));
+  $("hPrograms").innerHTML = d.programs.length
+    ? `<table><thead><tr><th>Program</th><th>Comment</th><th class="r">Running</th><th class="r">Parts</th><th class="r">Avg cycle</th></tr></thead><tbody>${d.programs.map(p =>
+      `<tr class="click" data-prog="${esc(p.program)}"><td><b>${esc(p.program)}</b></td><td>${esc(p.comment)}</td><td class="r">${dur(p.runMs)}</td><td class="r">${p.parts}</td><td class="r">${p.avgCycle ? mmss(p.avgCycle) : "—"}</td></tr>`).join("")}</tbody></table>`
+    : `<div class="empty">No programs ran.</div>`;
+  $("hPrograms").querySelectorAll("[data-prog]").forEach(r => r.onclick = () => openProgram(r.dataset.prog));
+  $("hAlarmList").innerHTML = d.alarms.length ? table(["Start", "Alarm", "Message", "Lasted"],
+    d.alarms.slice().reverse().map(a => [hhmmss(a[0]), a[2], a[5], a[1] ? dur(a[1] - a[0]) : "still active"])) : `<div class="empty">No alarms.</div>`;
+  drawRange();
+}
+function drawRange() {
+  if (!hist) return;
+  const whole = hr.t0 === hr.full0 && hr.t1 === hr.full1, span = hr.t1 - hr.t0;
+  $("hRangeNote").textContent = "· " + (whole ? "whole day" : hhmmss(hr.t0) + " – " + hhmmss(hr.t1) + " (" + dur(span) + ")")
+    + (hr.data ? " · " + (hr.data.raw ? "every recorded sample" : "highest and lowest value per pixel") : "");
+  $("hOut").disabled = $("hAll").disabled = whole;
+  const D = hr.data ? rangeD(hr.data) : { states: hist.states, acts: [], tools: [], series: {} };
+  lanes($("hLanes"), D, hr.t0, hr.t1, { onZoom: zoomTo, onReset: () => zoomTo(hr.full0, hr.full1), now: hist.now });
+  laneLegend($("hLegend"), D);
+  if (!hr.data) return;
+  const label = whole ? "· whole day" : "· " + hhmm(hr.t0) + "–" + hhmm(hr.t1);
+  $("hBreakNote").textContent = label; $("hToolsNote").textContent = label + " · from the program comments and tool offsets";
+  breakdown($("hBreak"), hr.data);
+  cyclesTable($("hCycleTable"), hr.data.cycles);
+  toolsTable($("hTools"), hr.data.toolStats);
+}
+function breakdown(el, r) {
+  const br = r.breakdown || {}, keys = ACT_ORDER.filter(k => br[k] > 0), total = keys.reduce((t, k) => t + br[k], 0);
+  if (!total) { el.innerHTML = `<div class="empty">Nothing recorded in this time.</div>`; return; }
+  const loss = keys.filter(k => k !== "CUT" && k !== "NODATA" && k !== "OFFLINE").sort((a, b) => br[b] - br[a]).slice(0, 3);
+  el.innerHTML = `<div class="stackbar">${keys.map(k => `<div style="flex:${br[k]};background:var(${ACTS[k].css})" title="${ACTS[k].label}: ${dur(br[k])}"></div>`).join("")}</div>`
+    + (loss.length ? `<div class="callout">Biggest non-cutting time: ${loss.map(k => `<b>${ACTS[k].label}</b> ${dur(br[k])}`).join(" · ")}</div>` : "")
+    + (r.fovrLowMs > 0 ? `<div class="callout" style="border-color:var(--series)">Cutting with the feed override below 100%: <b>${dur(r.fovrLowMs)}</b>${r.fovrAvg >= 0 ? " (average while cutting " + r.fovrAvg + "%)" : ""}. If the operator always turns it down, the programmed feed may be too high for this job.</div>` : "")
+    + `<table><thead><tr><th>Activity</th><th class="r">Time</th><th class="r">Share</th><th class="hide-s">Meaning</th></tr></thead><tbody>${keys.map(k =>
+      `<tr><td style="white-space:nowrap"><span class="sw" style="background:var(${ACTS[k].css})"></span>${ACTS[k].label}</td><td class="r">${dur(br[k])}</td><td class="r">${(br[k] / total * 100).toFixed(1)}%</td><td class="sub hide-s">${ACTS[k].note}</td></tr>`).join("")}</tbody></table>`;
+}
+function miniBar(m) {
+  const keys = ACT_ORDER.filter(k => m[k] > 0), t = keys.reduce((s, k) => s + m[k], 0);
+  return t ? `<div class="mini" title="${keys.map(k => ACTS[k].label + " " + dur(m[k])).join(" · ")}">${keys.map(k => `<div style="flex:${m[k]};background:var(${ACTS[k].css})"></div>`).join("")}</div>` : "";
+}
+function cyclesTable(el, cycles) {
+  if (!cycles || !cycles.length) { el.innerHTML = `<div class="empty">No parts finished in this time.</div>`; return; }
+  const rows = cycles.slice().reverse().slice(0, 300);
+  el.innerHTML = `<table><thead><tr><th>Finished</th><th>Program</th><th class="r">Part</th><th class="r">Cycle</th><th class="r">Cutting</th><th>Split</th><th class="r">Load/unload</th></tr></thead><tbody>${rows.map((c, i) =>
+    `<tr class="click" data-i="${i}"><td>${hhmmss(c[0])}</td><td>${esc(c[1])}</td><td class="r">${c[2]}</td><td class="r">${c[4] != null ? mmss(c[4]) : "—"}</td><td class="r">${c[6] && c[6].CUT ? mmss(c[6].CUT / 1000) : "—"}</td><td>${miniBar(c[6] || {})}</td><td class="r" title="time between the previous part and this cycle's start">${c[5] != null && c[4] != null ? mmss(Math.max(0, c[5] - c[4])) : "—"}</td></tr>`).join("")}</tbody></table>`;
+  el.querySelectorAll("[data-i]").forEach(tr => tr.onclick = () => {
+    const c = rows[+tr.dataset.i], cyc = (c[4] || 60) * 1000, pad = Math.max(10000, cyc * 0.08);
+    zoomTo(c[0] - cyc - pad, c[0] + pad);
+  });
+}
+function toolsTable(el, list) {
+  if (!list || !list.length) { el.innerHTML = `<div class="empty">No tool data in this time. Tools are known once the program has been read from the CNC.</div>`; return; }
+  const g = (t, ...k) => k.reduce((s, x) => s + (t.ms[x] || 0), 0);
+  el.innerHTML = `<table><thead><tr><th>Program</th><th>Tool</th><th>Description</th><th class="r">Length</th><th class="r">Radius</th><th class="r">Cutting</th><th class="r">Rapid</th><th class="r">Tool change</th><th class="r">Waits</th><th class="r">Holds / stops</th><th class="r">Total</th><th>Split</th><th class="r">Avg feed</th><th class="r">Avg rpm</th><th class="r">Avg load</th><th class="r">Max load</th></tr></thead><tbody>${list.map(t =>
+    `<tr class="click" data-prog="${esc(t.program)}"><td>${esc(t.program)}</td><td><b>T${t.tool}</b></td><td>${esc(t.desc) || '<span class="sub">no comment</span>'}</td><td class="r">${t.lenGeo != null ? "H" + t.h + " " + mm(t.lenGeo) : "—"}</td><td class="r">${t.radGeo != null ? "D" + t.d + " " + mm(t.radGeo) : "—"}</td>
+     <td class="r">${dur(g(t, "CUT"))}</td><td class="r">${dur(g(t, "RAPID", "MOVE"))}</td><td class="r">${dur(g(t, "TOOL"))}</td><td class="r">${dur(g(t, "AUX"))}</td><td class="r">${dur(g(t, "HOLD", "PSTOP"))}</td><td class="r"><b>${dur(t.total)}</b></td><td>${miniBar(t.ms)}</td>
+     <td class="r">${n0(t.avgFeed)}</td><td class="r">${n0(t.avgRpm)}</td><td class="r">${t.avgLoad >= 0 ? t.avgLoad + "%" : "—"}</td><td class="r">${t.maxLoad >= 0 ? t.maxLoad + "%" : "—"}</td></tr>`).join("")}</tbody></table>
+    <div class="sub" style="margin-top:6px">Feed, speed and load are averages while cutting. A low spindle load during cutting can mean there is room for a higher feed.</div>`;
+  el.querySelectorAll("[data-prog]").forEach(r => r.onclick = () => openProgram(r.dataset.prog));
+}
+function table(head, rows) {
+  return `<table><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+}
+function redraw() { drawToday(); drawLive(); if (hist && view === "history") drawDay(); }
+addEventListener("resize", () => { clearTimeout(redraw.t); redraw.t = setTimeout(redraw, 150); });
+
+// ---------------------------------------------------------------- program viewer
+const pv = { name: "", lines: [], tools: [], cur: -1, hit: -1, timer: null, LH: 18, lastScrolled: -1 };
+function openProgram(name) {
+  if (!name) return;
+  pv.name = name.toUpperCase(); pv.lines = []; pv.tools = []; pv.cur = -1; pv.hit = -1; pv.lastScrolled = -1;
+  $("pv").classList.remove("hidden"); $("pvName").textContent = pv.name; $("pvComment").textContent = ""; $("pvInfo").textContent = "Loading…";
+  $("pvTools").innerHTML = ""; $("pvRows").innerHTML = ""; $("pvSpacer").style.height = "0";
+  pvLoad(false);
+}
+function pvLoad(refresh) {
+  clearTimeout(pv.timer);
+  api("/api/program?name=" + encodeURIComponent(pv.name) + (refresh ? "&refresh=1" : "")).then(p => {
+    if (p.name !== pv.name || $("pv").classList.contains("hidden")) return;
+    if (p.lines) { pv.lines = p.lines; pv.tools = p.tools || []; $("pvComment").textContent = p.comment ? "· " + p.comment : ""; pvTools(); pvPaint(); pvFollowLive(); }
+    const reading = p.status === "reading", err = p.status && p.status.startsWith("error") ? p.status.slice(7) : "";
+    $("pvInfo").textContent = (p.lines ? p.lineCount.toLocaleString() + " lines · " + pv.tools.length + " tool changes · copy read " + dmy(p.readMs) + " " + hhmm(p.readMs) : "")
+      + (reading ? (p.lines ? " · reading a fresh copy…" : "Reading the program from the CNC…") : "") + (err ? (p.lines ? " · could not read a fresh copy: " : "Could not read it from the CNC: ") + err : "");
+    if (!p.lines && !reading) $("pvRows").innerHTML = `<div class="pv-msg">${err ? esc(err) : "No copy of this program yet."}</div>`;
+    if (reading) pv.timer = setTimeout(() => pvLoad(false), 1000);
+  }).catch(e => $("pvInfo").textContent = "Could not load: " + e.message);
+}
+function pvTools() {
+  $("pvTools").innerHTML = pv.tools.length ? pv.tools.map((t, i) =>
+    `<div class="pv-tool" data-i="${i}"><b>${t.t > 0 || t.desc ? "T" + t.t : "T0 (spindle emptied)"}</b> <span class="sub">line ${(t.line + 1).toLocaleString()}${t.n >= 0 ? " · N" + t.n : ""}</span>
+      <div>${esc(t.desc) || '<span class="sub">no comment</span>'}</div>
+      <div class="sub">${t.lenGeo != null ? "H" + t.h + " length " + mm(t.lenGeo) + (t.lenWear ? " wear " + mm(t.lenWear) : "") : ""}${t.radGeo != null ? " · D" + t.d + " radius " + mm(t.radGeo) + (t.radWear ? " wear " + mm(t.radWear) : "") : ""}</div></div>`).join("")
+    : `<div class="pv-msg">No tool changes (M06) found.</div>`;
+  $("pvTools").querySelectorAll("[data-i]").forEach(d => d.onclick = () => { $("pvFollow").checked = false; pvScrollTo(pv.tools[+d.dataset.i].line, true); });
+}
+function hl(s) {
+  return esc(s).replace(/(\([^)]*\)?)|(^N\d+)|((?<![A-Z#])T\d+|(?<![A-Z#])M0*6(?!\d))/g, (m, c, n, t) => c ? `<span class="c-c">${c}</span>` : n ? `<span class="c-n">${n}</span>` : `<span class="c-t">${t}</span>`);
+}
+function pvPaint() {
+  const code = $("pvCode"), LH = pv.LH, n = pv.lines.length;
+  $("pvSpacer").style.height = n * LH + "px";
+  const a = Math.max(0, Math.floor(code.scrollTop / LH) - 30), b = Math.min(n, Math.ceil((code.scrollTop + code.clientHeight) / LH) + 30);
+  const tc = new Set(pv.tools.map(t => t.line));
+  let h = "";
+  for (let i = a; i < b; i++) h += `<div class="ln${i === pv.cur ? " cur" : ""}${i === pv.hit ? " hit" : ""}${tc.has(i) ? " tc" : ""}" style="top:${i * LH}px"><span class="no">${i + 1}</span>${hl(pv.lines[i])}</div>`;
+  $("pvRows").innerHTML = h;
+  const curTool = pv.cur >= 0 ? pv.tools.filter(t => t.line <= pv.cur).pop() : null;
+  $("pvTools").querySelectorAll("[data-i]").forEach(d => {
+    const on = curTool === pv.tools[+d.dataset.i]; if (on && !d.classList.contains("on")) d.parentNode.scrollTo({ left: d.offsetLeft - 40 });   // the tool strip on a phone
+    d.classList.toggle("on", on);
+  });
+}
+function pvScrollTo(line, center) {
+  const code = $("pvCode"), y = line * pv.LH;
+  if (center || y < code.scrollTop || y > code.scrollTop + code.clientHeight - pv.LH * 2) code.scrollTop = Math.max(0, y - code.clientHeight / 2);
+  pvPaint();
+}
+function pvFollowLive() {
+  if (!live || !pv.lines.length) return;
+  const mine = jobOf(live).toUpperCase() === pv.name, cur = mine ? live.line : -1, going = live.state === "RUNNING" || live.state === "STOPPED";
+  $("pvPos").textContent = !live.connected ? "CNC not reachable" : !mine ? "the CNC has " + (jobOf(live) || "no program") + " selected" : !going ? "not running"
+    : live.inSub ? "in sub-program O" + live.progNum : cur >= 0 ? "at line " + (cur + 1).toLocaleString() : "running line not known yet";
+  if (cur !== pv.cur) { pv.cur = cur; if ($("pvFollow").checked && cur >= 0) pvScrollTo(cur, false); else pvPaint(); }
+}
+$("pvCode").onscroll = () => requestAnimationFrame(pvPaint);
+$("pvClose").onclick = () => { $("pv").classList.add("hidden"); clearTimeout(pv.timer); };
+$("pvRefresh").onclick = () => pvLoad(true);
+$("pvFollow").onchange = () => { if ($("pvFollow").checked && pv.cur >= 0) pvScrollTo(pv.cur, true); };
+$("pvFind").onkeydown = e => {
+  if (e.key !== "Enter" || !e.target.value) return;
+  const q = e.target.value.toUpperCase(), n = pv.lines.length;
+  for (let k = 1; k <= n; k++) { const i = (pv.hit + k) % n; if (pv.lines[i].toUpperCase().includes(q)) { pv.hit = i; $("pvFollow").checked = false; pvScrollTo(i, true); return; } }
+};
+addEventListener("keydown", e => { if (e.key === "Escape" && !$("pv").classList.contains("hidden")) $("pvClose").click(); });
+
+// ---------------------------------------------------------------- small charts (plain SVG)
+const NS = "http://www.w3.org/2000/svg";
+function svg(el, h) { el.innerHTML = ""; const s = document.createElementNS(NS, "svg"); s.setAttribute("height", h); el.appendChild(s); return [s, el.clientWidth]; }
+function add(p, tag, a) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; }
+function niceMax(v) { if (!(v > 0)) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))), n = v / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; }
+function niceSec(v) { const s = [15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200].find(s => s * 4 >= v) || Math.ceil(v / 14400) * 3600; return s * 4; }
+function hourAxis(s, x, y, d, W) {
+  for (let h = 0; h <= 24; h += (W < 500 ? 6 : 3)) {
+    const px = x(d.start + h * 3600000);
+    add(s, "line", { x1: px, x2: px, y1: y - 4, y2: y, stroke: css("--axis") });
+    add(s, "text", { x: px, y: y + 13, "text-anchor": h === 0 ? "start" : h === 24 ? "end" : "middle" }).textContent = pad(h % 24) + ":00";
+  }
+}
+function yAxis(s, max, y, x0, W, fmt) {
+  for (let i = 0; i <= 4; i++) {
+    const v = max * i / 4, py = y(v);
+    add(s, "line", { x1: x0, x2: W, y1: py, y2: py, stroke: i ? css("--grid") : css("--axis") });
+    add(s, "text", { x: x0 - 6, y: py + 4, "text-anchor": "end" }).textContent = fmt ? fmt(v) : Math.round(v);
+  }
+}
+function timeline(el, d) {
+  const H = 34, [s, W] = svg(el, H + 22), span = d.end - d.start, x = t => (t - d.start) / span * W;
+  add(s, "rect", { x: 0, y: 0, width: W, height: H, rx: 4, fill: css("--nodata") });
+  for (const r of d.states) add(s, "rect", { x: x(r[0]), y: 0, width: Math.max(0.6, x(r[1]) - x(r[0])), height: H, fill: css(STATES[r[2]].css) });
+  if (d.now < d.end) add(s, "line", { x1: x(d.now), x2: x(d.now), y1: -3, y2: H + 3, stroke: css("--ink"), "stroke-width": 2 });
+  hourAxis(s, x, H + 6, d, W);
+  const hit = add(s, "rect", { x: 0, y: 0, width: W, height: H, fill: "transparent" });
+  hit.onmousemove = e => {
+    const t = d.start + ((e.clientX - s.getBoundingClientRect().left) / W) * span, r = d.states.find(r => r[0] <= t && t < r[1]);
+    if (!r) return showTip(e, `<b>${hhmm(t)}</b><br>${t > d.now ? "Later today" : "No record (monitor was not running)"}`);
+    showTip(e, `<span class="sw" style="background:var(${STATES[r[2]].css})"></span><b>${STATES[r[2]].label}</b>${r[3] ? " · " + esc(r[3]) : ""}<br>${hhmmss(r[0])} – ${hhmmss(r[1])}<br>${dur(r[1] - r[0])}`);
+  };
+  hit.onmouseleave = hideTip;
+}
+function bars(el, vals, labels, fmt) {
+  const H = 180, L = 34, B = 22, [s, W] = svg(el, H), max = niceMax(Math.max(...vals)), y = v => H - B - v / max * (H - B - 8);
+  yAxis(s, max, y, L, W);
+  const bw = (W - L) / vals.length;
+  vals.forEach((v, i) => {
+    const x0 = L + i * bw + 1, w = Math.max(1, bw - 2), top = y(v), base = y(0), r = Math.min(4, w / 2, base - top);
+    if (v > 0) add(s, "path", { d: `M${x0},${base}V${top + r}Q${x0},${top} ${x0 + r},${top}H${x0 + w - r}Q${x0 + w},${top} ${x0 + w},${top + r}V${base}Z`, fill: css("--series") });
+    if (i % (W < 500 ? 6 : 3) === 0) add(s, "text", { x: x0 + w / 2, y: H - 6, "text-anchor": "middle" }).textContent = labels[i].slice(0, 2);
+    const hit = add(s, "rect", { x: L + i * bw, y: 0, width: bw, height: H - B, fill: "transparent" });
+    hit.onmousemove = e => showTip(e, `<b>${labels[i]}</b><br>${fmt(v)}`); hit.onmouseleave = hideTip;
+  });
+}
+function dots(el, pts, t0, t1) {
+  const H = 180, L = 40, B = 22, [s, W] = svg(el, H);
+  if (!pts.length) { add(s, "text", { x: W / 2, y: H / 2, "text-anchor": "middle" }).textContent = "No parts recorded"; return; }
+  const max = niceSec(Math.max(...pts.map(p => p.v)) * 1.1), x = t => L + (t - t0) / (t1 - t0) * (W - L), y = v => H - B - v / max * (H - B - 8);
+  yAxis(s, max, y, L, W, v => mmss(v)); hourAxis(s, x, H - B, { start: t0 }, W - L);
+  for (const p of pts) add(s, "circle", { cx: x(p.t), cy: y(p.v), r: 4, fill: css("--series"), stroke: css("--surface"), "stroke-width": 2 });
+  const hit = add(s, "rect", { x: L, y: 0, width: W - L, height: H - B, fill: "transparent" });
+  hit.onmousemove = e => {
+    const px = e.clientX - s.getBoundingClientRect().left; let best = null, bd = 16;
+    for (const p of pts) { const dd = Math.abs(x(p.t) - px); if (dd < bd) { bd = dd; best = p; } }
+    if (best) showTip(e, best.html); else hideTip();
+  };
+  hit.onmouseleave = hideTip;
+}
+
+// ---------------------------------------------------------------- login (website only)
+function needLogin(msg) {
+  token = ""; localStorage.removeItem("cncToken"); sessionStorage.removeItem("cncToken"); disconnect();
+  document.body.classList.add("locked"); $("login").classList.remove("hidden"); $("loginMsg").textContent = msg || ""; $("key").focus();
+}
+$("keyShow").onchange = e => $("key").type = e.target.checked ? "text" : "password";
+$("loginForm").onsubmit = async e => {
+  e.preventDefault(); const b = $("loginBtn"); b.disabled = true; $("loginMsg").textContent = "Checking…";
+  try {
+    const r = await api("/api/login", { body: { key: $("key").value }, noM: true, login: true });
+    token = r.token; ($("keep").checked ? localStorage : sessionStorage).setItem("cncToken", token);
+    $("key").value = ""; $("loginMsg").textContent = ""; $("login").classList.add("hidden"); document.body.classList.remove("locked"); start();
+  } catch (err) { $("loginMsg").textContent = err.message; }
+  b.disabled = false;
+};
+$("logout").onclick = async () => { try { await api("/api/logout", { body: {}, noM: true }); } catch (e) { } needLogin("You are logged out."); };
+
+// ---------------------------------------------------------------- recording
+let recShown = null;
+function recUi(d) {
+  const key = d.recId + "|" + d.recName;
+  if (key !== recShown) {
+    if (recShown !== null && view === "records") loadRecords();
+    recShown = key;
+    document.querySelectorAll(".recbox").forEach(b => {
+      b.innerHTML = d.recId ? `<span class="dot on"></span><span class="rname"><b>${esc(d.recName)}</b> <span class="num rtime"></span></span><button class="btn">Stop recording</button>`
+        : `<input type="text" maxlength="80" placeholder="Name this recording" aria-label="Recording name"><button class="btn"><span class="dot" style="margin-right:6px"></span>Record</button>`;
+      const btn = b.querySelector("button"), inp = b.querySelector("input");
+      const go = async () => { btn.disabled = true; try { await api(d.recId ? "/api/recordings/stop" : "/api/recordings/start", { body: inp ? { name: inp.value } : {} }); } catch (e) { note(e.message); } btn.disabled = false; };
+      btn.onclick = go; if (inp) inp.onkeydown = e => { if (e.key === "Enter") go(); };
+    });
+  }
+  if (d.recId) document.querySelectorAll(".rtime").forEach(x => x.textContent = mmss((d.ts - d.recStart) / 1000));
+}
+
+// ---------------------------------------------------------------- downloads
+let dlSeq = 0;
+function note(text, link) {
+  $("dl").classList.remove("hidden"); $("dlText").textContent = text; $("dlLink").classList.toggle("hidden", !link);
+  if (link) { $("dlLink").href = link.url; $("dlLink").download = link.name; }
+}
+$("dlClose").onclick = () => { dlSeq++; $("dl").classList.add("hidden"); };
+const sizeOf = b => b > 1e6 ? (b / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1e3)) + " KB";
+async function download(body, what) {
+  const my = ++dlSeq; note("Packing " + what + "…");
+  try {
+    let j = await api("/api/export", { body });
+    while (j.state === "working") {
+      await new Promise(r => setTimeout(r, 600)); if (my !== dlSeq) return;
+      j = await api("/api/export?job=" + j.job); if (my === dlSeq) note("Packing " + what + "… " + j.pct + "%");
+    }
+    if (my !== dlSeq) return;
+    if (j.state !== "ready") throw new Error("Could not pack it: " + j.error);
+    note(j.name + " (" + sizeOf(j.size) + ")", { url: REMOTE + j.url, name: j.name }); $("dlLink").click();
+  } catch (e) { if (my === dlSeq) note(e.message); }
+}
+async function loadRecords() {
+  try {
+    const l = await api("/api/recordings");
+    $("rList").innerHTML = l.length ? `<table class="rows"><thead><tr><th>Name</th><th>Started</th><th class="r">Length</th><th class="r">Readings</th><th class="r">Parts</th><th class="hide-s">Programs</th><th></th></tr></thead><tbody>${l.map((r, i) =>
+      `<tr><td><b>${esc(r.name)}</b></td><td>${dmy(r.start)} ${hhmm(r.start)}</td><td class="r">${r.end ? dur(r.end - r.start) : "running"}</td><td class="r" data-l="readings">${r.readings.toLocaleString()}</td><td class="r" data-l="parts">${r.parts}</td><td class="hide-s">${esc(r.programs.join(", "))}</td>
+       <td><div class="acts"><button class="btn sm" data-a="open" data-i="${i}">Open</button><button class="btn sm" data-a="get" data-i="${i}">Download</button>${r.end ? `<button class="btn sm danger" data-a="del" data-i="${i}">Remove</button>` : ""}</div></td></tr>`).join("")}</tbody></table>` : `<div class="empty">No recordings yet.</div>`;
+    $("rList").querySelectorAll("[data-a]").forEach(b => b.onclick = async () => {
+      const r = l[+b.dataset.i], a = b.dataset.a;
+      if (a === "get") download({ rec: r.id }, "“" + r.name + "”");
+      if (a === "open") openHistory(ymdOf(r.start), [r.start, r.end || Date.now()]);
+      if (a === "del" && confirm("Remove “" + r.name + "” from this list? The readings stay in the history.")) { try { await api("/api/recordings/remove", { body: { id: r.id } }); } catch (e) { note(e.message); } loadRecords(); }
+    });
+  } catch (e) { $("rList").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+  try {
+    const d = await api("/api/days"), first = d.length ? d[d.length - 1].date : ymdOf(Date.now());
+    $("rSpan").textContent = d.length ? "· " + d.length + (d.length === 1 ? " day" : " days") + " since " + dmy(d[d.length - 1].start) : "";
+    for (const k of ["rFrom", "rTo"]) { $(k).min = first; $(k).max = ymdOf(Date.now()); if (!$(k).value) $(k).value = k === "rFrom" ? first : ymdOf(Date.now()); }
+    $("rDays").innerHTML = d.length ? `<table class="rows"><thead><tr><th>Day</th><th class="r hide-s">Powered on</th><th class="r">Running</th><th class="r">Cutting</th><th class="r">Parts</th><th></th></tr></thead><tbody>${d.map((r, i) =>
+      `<tr><td>${dmy(r.start)}</td><td class="r hide-s">${dur(r.on)}</td><td class="r" data-l="running">${dur(r.run)}</td><td class="r" data-l="cutting">${r.cut ? dur(r.cut) : "—"}</td><td class="r" data-l="parts">${r.parts}</td><td><div class="acts"><button class="btn sm" data-i="${i}">Open</button><button class="btn sm" data-g="${i}">Download</button></div></td></tr>`).join("")}</tbody></table>` : `<div class="empty">Nothing recorded yet.</div>`;
+    $("rDays").querySelectorAll("[data-i]").forEach(b => b.onclick = () => openHistory(d[+b.dataset.i].date));
+    $("rDays").querySelectorAll("[data-g]").forEach(b => b.onclick = () => { const r = d[+b.dataset.g]; download({ from: r.start, to: r.end - 1 }, dmy(r.start)); });
+  } catch (e) { $("rDays").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+const dayMs = s => Date.parse(s + "T00:00:00Z") - TZ;
+$("rGet").onclick = () => {
+  const a = $("rFrom").value, b = $("rTo").value; if (!a || !b) return note("Choose both dates.");
+  const x = a < b ? a : b, y = a < b ? b : a; download({ from: dayMs(x), to: dayMs(y) + 864e5 - 1 }, x === y ? dmy(dayMs(x)) : dmy(dayMs(x)) + " to " + dmy(dayMs(y)));
+};
+$("rAll").onclick = () => download({ all: true }, "everything recorded");
+function openHistory(date, zoom) { histDate = date; histZoom = zoom || null; showView("history"); }
+
+// ---------------------------------------------------------------- machine library
+const photos = {};
+function photoOf(m) {   // photos need the login too, so they are fetched like the data
+  if (!m.photoV) return Promise.resolve(null);
+  const k = m.id + "|" + m.photoV;
+  return photos[k] || (photos[k] = api("/api/photo?id=" + encodeURIComponent(m.id), { blob: true, noM: true }).then(b => URL.createObjectURL(b)).catch(() => { delete photos[k]; return null; }));
+}
+const kindOf = m => [m.maker, m.model].filter(Boolean).join(" ");
+async function loadMachines() {
+  try { machines = await api("/api/machines", { noM: true }); } catch (e) { if (view === "machines") $("lib").innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  const m = machines.find(x => x.id === mid && x.monitored); if (!m) { if (mid !== "main") pickMachine("main"); return; }
+  $("mName").textContent = m.name; $("mSub").textContent = [kindOf(m) !== m.name ? kindOf(m) : "", m.controller].filter(Boolean).join(" · ");
+  $("mSpecs").textContent = (m.specs || "").split("\n").filter(Boolean).join(" · ");
+  photoOf(m).then(u => { if (mid === m.id) { $("mPhoto").classList.toggle("hidden", !u); if (u) { $("mPhoto").src = u; $("mPhoto").alt = m.name; } } });
+  if (view === "machines") drawMachines();
+}
+function drawMachines() {
+  const lib = $("lib"), key = JSON.stringify(machines.map(m => [m.id, m.name, m.maker, m.model, m.controller, m.specs, m.photoV, m.monitored])) + mid;
+  if (lib.dataset.key !== key) {
+    lib.dataset.key = key;
+    lib.innerHTML = machines.map((m, i) => `<div class="card${m.id === mid ? " on" : ""}"><div class="nophoto" data-p="${i}">No photo yet</div><div><b style="font-size:16px">${esc(m.name)}</b><div class="sub">${esc([kindOf(m) !== m.name ? kindOf(m) : "", m.controller].filter(Boolean).join(" · "))}</div></div>
+      <div data-s="${i}"></div><div class="sub" style="white-space:pre-line">${esc(m.specs)}</div>${m.photoNote ? `<div class="sub">${esc(m.photoNote)}</div>` : ""}
+      <div class="acts">${m.monitored ? `<button class="btn sm primary" data-o="${i}">Open</button>` : ""}<button class="btn sm" data-e="${i}">Edit</button></div></div>`).join("");
+    lib.querySelectorAll("[data-p]").forEach(p => { const m = machines[+p.dataset.p]; photoOf(m).then(u => { if (u) { const im = new Image(); im.src = u; im.alt = m.name; im.className = "photo"; p.replaceWith(im); } }); });
+    lib.querySelectorAll("[data-o]").forEach(b => b.onclick = () => { pickMachine(machines[+b.dataset.o].id); showView("live"); });
+    lib.querySelectorAll("[data-e]").forEach(b => b.onclick = () => editMachine(machines[+b.dataset.e]));
+  }
+  lib.querySelectorAll("[data-s]").forEach(s => {
+    const m = machines[+s.dataset.s], st = STATES[m.state] || STATES.OFFLINE;
+    s.innerHTML = m.monitored ? `<span class="sw" style="background:var(${st.css})"></span><b>${st.label}</b>${m.program ? " · " + esc(m.program) : ""}${m.parts >= 0 ? " · " + m.parts + " parts" : ""}${m.recId ? ' · <span class="dot on"></span> recording' : ""}${m.error ? `<div class="sub">${esc(m.error)}</div>` : ""}` : `<span class="sub">Not connected to the monitor</span>`;
+  });
+}
+function pickMachine(id) {
+  if (id === mid && ws) return;
+  mid = id; localStorage.setItem("cncMachine", id);
+  live = null; lastMsg = 0; buf.length = 0; seed = null; today = null; hist = null; liveTools = []; liveJob = ""; recShown = null; arrivals.length = 0; histDate = ymdOf(Date.now()); $("rFrom").value = $("rTo").value = "";
+  disconnect(); start();
+}
+setInterval(() => { if (view === "machines" && !document.hidden && (!REMOTE || token)) loadMachines(); }, 3000);
+let editing = null; const mf = $("mForm");
+function editMachine(m) {
+  editing = m || {}; $("mTitle").textContent = m ? "Edit " + m.name : "Add a machine"; $("mErr").textContent = ""; $("mFile").value = "";
+  for (const k of ["name", "maker", "model", "controller", "specs", "ip"]) mf.elements[k].value = editing[k] || "";
+  mf.elements.port.value = editing.port || "";
+  $("mIpL").classList.toggle("hidden", !!editing.main); $("mPortL").classList.toggle("hidden", !!editing.main); $("mDel").classList.toggle("hidden", !m || !!m.main);
+  $("mNote").textContent = editing.main ? "Address " + editing.ip + ":" + editing.port + ", set in monitor.ini on the shop PC." : "A FANUC control with Ethernet (FOCAS2) can be watched live: give its address and it starts recording. Other machines can still be in the library.";
+  $("mDlg").showModal();
+}
+$("mAdd").onclick = () => editMachine(null); $("mCancel").onclick = () => $("mDlg").close();
+$("mDel").onclick = async () => {
+  if (!confirm("Remove " + editing.name + " from the library? Its recorded history file stays on the shop PC.")) return;
+  try { await api("/api/machines/remove", { body: { id: editing.id }, noM: true }); $("mDlg").close(); loadMachines(); } catch (e) { $("mErr").textContent = e.message; }
+};
+async function smallPhoto(file) {   // phone photos are 5-10 MB: 1400 pixels is plenty here
+  let im; try { im = await createImageBitmap(file); } catch (e) { throw new Error("This picture could not be opened. Use a JPG or PNG photo."); }
+  const k = Math.min(1, 1400 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+  return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error("This picture could not be converted.")), "image/jpeg", 0.85));
+}
+mf.onsubmit = async e => {
+  e.preventDefault(); $("mSave").disabled = true; $("mErr").textContent = "Saving…";
+  try {
+    const b = { id: editing.id || "" }; for (const k of ["name", "maker", "model", "controller", "specs", "ip"]) b[k] = mf.elements[k].value.trim();
+    b.port = +mf.elements.port.value || 0; const f = $("mFile").files[0], blob = f ? await smallPhoto(f) : null;
+    const r = await api("/api/machines", { body: b, noM: true }); editing.id = r.id;      // a second try after a failed photo must not add it twice
+    if (blob) await api("/api/machines/photo?id=" + encodeURIComponent(r.id), { body: blob, noM: true });
+    $("mDlg").close(); $("mErr").textContent = ""; loadMachines();
+  } catch (err) { $("mErr").textContent = err.message; }
+  $("mSave").disabled = false;
+};
+$("machine").onclick = () => showView("machines");
+addEventListener("scroll", hideTip, { passive: true });
+
+function start() { connect(); if (!REMOTE) startPolling(); loadToday(); loadSeed(); loadMachines(); if (view === "history") loadHistory(); if (view === "records") loadRecords(); }
+$("logout").classList.toggle("hidden", !REMOTE);
+if (REMOTE && !token) needLogin(""); else start();
+</script>
+</body>
+</html>
